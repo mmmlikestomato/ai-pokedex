@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 宝可梦实景图鉴 · AI Pokédex</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #161922;
+      --muted: #647084;
+      --red: #E3350D;
+      --red-bright: #FF453A;
+      --canvas: #F6F7FB;
+      --entry-accent: #E3350D;
+      --glass-border: rgba(255, 255, 255, 0.92);
+      --glass-shadow: 0 18px 46px rgba(24, 32, 52, 0.08), 0 2px 8px rgba(24, 32, 52, 0.04);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      letter-spacing: -0.01em;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::selection { background: rgba(227, 53, 13, 0.16); }
+
+    /* ---------- Ambient pearl canvas ---------- */
+    .ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
+    .orb-red { width: 46vmax; height: 46vmax; top: -16vmax; left: -10vmax; background: radial-gradient(circle at 40% 40%, rgba(227, 53, 13, 0.20), rgba(227, 53, 13, 0) 68%); animation: drift-a 26s ease-in-out infinite; }
+    .orb-coral { width: 38vmax; height: 38vmax; bottom: -14vmax; right: 4vmax; background: radial-gradient(circle at 50% 50%, rgba(255, 107, 91, 0.14), rgba(255, 107, 91, 0) 70%); animation: drift-b 32s ease-in-out infinite; }
+    .orb-sky { width: 40vmax; height: 40vmax; top: 24vh; left: 42vw; background: radial-gradient(circle at 50% 50%, rgba(148, 179, 214, 0.18), rgba(148, 179, 214, 0) 70%); animation: drift-c 38s ease-in-out infinite; }
+    .poke-ring {
+      position: absolute; top: 50%; left: 50%; width: min(98vmin, 1180px); aspect-ratio: 1;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      border: 2px solid rgba(227, 53, 13, 0.09);
+    }
+    .poke-ring::before {
+      content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px;
+      background: linear-gradient(90deg, rgba(227, 53, 13, 0) 2%, rgba(227, 53, 13, 0.10) 18%, rgba(227, 53, 13, 0.10) 82%, rgba(227, 53, 13, 0) 98%);
+    }
+    .poke-ring::after {
+      content: ""; position: absolute; top: 50%; left: 50%; width: 17%; aspect-ratio: 1;
+      transform: translate(-50%, -50%); border-radius: 50%;
+      border: 2px solid rgba(227, 53, 13, 0.11);
+      background: radial-gradient(circle at 42% 38%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.35));
+    }
+    @keyframes drift-a { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(5vw, 4vh, 0) scale(1.08); } }
+    @keyframes drift-b { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.04); } 50% { transform: translate3d(-4vw, -3vh, 0) scale(0.96); } }
+    @keyframes drift-c { 0%, 100% { transform: translate3d(0, 0, 0) scale(0.98); } 50% { transform: translate3d(3vw, -5vh, 0) scale(1.06); } }
+
+    /* ---------- Apple Liquid Glass surfaces ---------- */
+    .glass-surface {
+      position: relative;
+      border-radius: 28px;
+      background: linear-gradient(160deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.52) 55%, rgba(255,255,255,0.72) 100%);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid rgba(255,255,255,0.92);
+      box-shadow: inset 0 1px 0 #ffffff, 0 18px 46px rgba(24,32,52,0.08), 0 2px 8px rgba(24,32,52,0.04);
+    }
+    .glass-surface::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: radial-gradient(240px circle at var(--mx, 50%) var(--my, -20%), rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 72%);
+      opacity: calc(var(--glint-opacity, 0) * 0.9);
+      transition: opacity 320ms ease;
+      mix-blend-mode: screen;
+    }
+
+    .shell {
+      position: relative; z-index: 1;
+      max-width: 1240px; margin: 0 auto;
+      padding: 26px 24px 60px;
+      display: flex; flex-direction: column; gap: 22px;
+    }
+
+    /* ---------- Topbar ---------- */
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .topbar-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .brand-lens {
+      position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 50%, #ffffff 0 22%, rgba(255, 255, 255, 0.9) 22% 30%, rgba(22, 25, 34, 0.14) 30% 34%, rgba(255, 255, 255, 0) 34%),
+        linear-gradient(180deg, #FF5A48 0%, #E3350D 46%, #C92C08 49%, #FFFFFF 51%, #F4F6FA 100%);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 0 rgba(24, 32, 52, 0.08), 0 8px 20px rgba(227, 53, 13, 0.22), 0 2px 6px rgba(24, 32, 52, 0.10);
+    }
+    .brand-lens::before {
+      content: ""; position: absolute; left: 18%; top: 10%; width: 42%; height: 26%;
+      border-radius: 50%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0));
+      transform: rotate(-18deg);
+    }
+    .eyebrow { margin: 0 0 3px; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--red); }
+    .topbar h1 { margin: 0; font-size: clamp(1.12rem, 2vw, 1.42rem); font-weight: 800; letter-spacing: -0.02em; }
+
+    .progress-card { flex: none; width: min(280px, 100%); padding: 12px 16px 14px; border-radius: 22px; }
+    .progress-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+    .progress-label span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .progress-track { height: 8px; border-radius: 999px; background: rgba(22, 25, 34, 0.08); overflow: hidden; box-shadow: inset 0 1px 2px rgba(24, 32, 52, 0.10); }
+    .progress-fill {
+      height: 100%; width: 0%; border-radius: inherit;
+      background: linear-gradient(180deg, #FF6A54 0%, #FF453A 45%, #E3350D 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(227, 53, 13, 0.35);
+      transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ---------- Layout ---------- */
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 22px; align-items: start; }
+    .card { padding: 22px; }
+    .panel { display: flex; flex-direction: column; gap: 16px; }
+    #entry-card { position: sticky; top: 24px; }
+
+    /* ---------- Tabs ---------- */
+    .tabs {
+      display: inline-flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: inset 0 1px 2px rgba(24, 32, 52, 0.05);
+      align-self: flex-start;
+    }
+    .tab {
+      appearance: none; border: 0; cursor: pointer;
+      padding: 10px 18px; border-radius: 999px;
+      font: inherit; font-size: 0.82rem; font-weight: 700; color: var(--muted);
+      background: transparent;
+      transition: color 200ms ease, background 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+    }
+    .tab:hover { color: var(--ink); }
+    .tab.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, #FF6A54 0%, #FF453A 45%, #E3350D 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 8px 18px rgba(227, 53, 13, 0.26);
+    }
+
+    /* ---------- Scanner stage ---------- */
+    #camera-panel, #upload-panel { display: flex; flex-direction: column; gap: 14px; }
+    .video-wrap {
+      position: relative; min-height: 250px; border-radius: 20px; overflow: hidden;
+      background: linear-gradient(160deg, #fdfdff 0%, #eef1f8 100%);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: inset 0 1px 0 #ffffff, 0 14px 34px rgba(24, 32, 52, 0.10);
+    }
+    #camera-video { display: block; width: 100%; height: auto; max-height: 56vh; object-fit: contain; background: transparent; }
+    #camera-video.mirrored { transform: scaleX(-1); }
+    #box-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .btn {
+      appearance: none; border: 0; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 22px; border-radius: 999px;
+      font: inherit; font-size: 0.84rem; font-weight: 700; letter-spacing: 0.01em;
+      color: #ffffff;
+      background: linear-gradient(180deg, #FF6A54 0%, #FF453A 44%, #E3350D 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(150, 22, 0, 0.22), 0 10px 24px rgba(227, 53, 13, 0.26), 0 2px 6px rgba(227, 53, 13, 0.16);
+      transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease, filter 180ms ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 14px 30px rgba(227, 53, 13, 0.30), 0 2px 6px rgba(227, 53, 13, 0.18); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; filter: saturate(0.65); }
+    .btn:focus-visible, .tab:focus-visible, .filter:focus-visible, .candidate:focus-visible, .mon-card:focus-visible, .subject-card:focus-visible, summary:focus-visible {
+      outline: 2px solid rgba(227, 53, 13, 0.55); outline-offset: 2px;
+    }
+    .btn.secondary {
+      color: var(--ink);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.62) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      box-shadow: inset 0 1px 0 #ffffff, 0 8px 20px rgba(24, 32, 52, 0.08), 0 1px 4px rgba(24, 32, 52, 0.04);
+    }
+    .btn.secondary:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff, 0 12px 26px rgba(24, 32, 52, 0.10); }
+
+    /* ---------- Upload ---------- */
+    .drop-zone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      padding: 34px 20px; border-radius: 20px; cursor: pointer; text-align: center;
+      border: 1.5px dashed rgba(227, 53, 13, 0.35);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.5) 55%, rgba(255, 255, 255, 0.74) 100%);
+      box-shadow: inset 0 1px 0 #ffffff, 0 10px 26px rgba(24, 32, 52, 0.05);
+      transition: border-color 200ms ease, background 200ms ease, transform 200ms ease;
+    }
+    .drop-zone:hover, .drop-zone.dragging { border-color: rgba(227, 53, 13, 0.7); transform: translateY(-1px); }
+    .drop-icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 1rem; color: #ffffff; background: linear-gradient(180deg, #FF6A54, #E3350D); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 18px rgba(227, 53, 13, 0.24); }
+    .drop-title { font-size: 0.88rem; font-weight: 700; }
+    .drop-sub { font-size: 0.74rem; color: var(--muted); }
+    .drop-name { margin-top: 4px; font-size: 0.74rem; font-weight: 700; color: var(--red); word-break: break-all; }
+
+    .upload-preview { margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.95); background: #ffffff; box-shadow: 0 12px 30px rgba(24, 32, 52, 0.08); }
+    .upload-preview figcaption { padding: 10px 14px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .upload-preview img { display: block; width: 100%; height: auto; }
+
+    /* ---------- Status row ---------- */
+    .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
+    .status-message { flex: 1 1 260px; min-width: 0; font-size: 0.8rem; line-height: 1.45; color: var(--muted); }
+    .status-message.error { color: #C0261B; font-weight: 600; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 700; color: var(--muted); white-space: nowrap;
+      background: rgba(255, 255, 255, 0.66);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: inset 0 1px 0 #ffffff, 0 2px 6px rgba(24, 32, 52, 0.04);
+    }
+    .pill.smart.steady { color: #0F7B4F; background: rgba(15, 123, 79, 0.08); border-color: rgba(15, 123, 79, 0.14); }
+    .pill.smart.warning { color: #A35A00; background: rgba(255, 159, 10, 0.12); border-color: rgba(255, 159, 10, 0.18); }
+    .pill.smart.scanning { color: var(--red); background: rgba(227, 53, 13, 0.08); border-color: rgba(227, 53, 13, 0.16); }
+
+    /* ---------- Detections ---------- */
+    .gradcam-preview { margin: 0; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.95); background: #ffffff; box-shadow: 0 12px 30px rgba(24, 32, 52, 0.08); }
+    .gradcam-preview figcaption { padding: 10px 14px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .gradcam-preview img { display: block; width: 100%; height: auto; }
+
+    .subjects-section h3 { margin: 0 0 10px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .subject-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+    .subject-card {
+      flex: none; width: 128px; padding: 8px; border-radius: 18px; cursor: pointer;
+      text-align: left; font: inherit; color: var(--ink);
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 6px 18px rgba(24, 32, 52, 0.05);
+      transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+    }
+    .subject-card:hover { transform: translateY(-2px); }
+    .subject-card.selected { border-color: rgba(227, 53, 13, 0.55); box-shadow: 0 10px 24px rgba(227, 53, 13, 0.16); }
+    .subject-card img { width: 100%; height: 78px; object-fit: contain; border-radius: 12px; display: block; background: radial-gradient(circle, #ffffff, #f1f3f8); }
+    .subject-card-name { margin-top: 7px; font-size: 0.7rem; font-weight: 700; line-height: 1.3; }
+    .subject-card-meta { margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.64rem; color: var(--muted); }
+    .source-badge { padding: 2px 6px; border-radius: 999px; background: rgba(22, 25, 34, 0.06); font-size: 0.6rem; }
+
+    .batch-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 12px 14px; border-radius: 20px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.55) 60%, rgba(255, 255, 255, 0.76) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.94);
+      box-shadow: inset 0 1px 0 #ffffff, 0 10px 26px rgba(24, 32, 52, 0.06);
+    }
+    .batch-title { font-size: 0.8rem; font-weight: 800; }
+    .batch-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 200px; }
+    .batch-chip {
+      appearance: none; cursor: pointer; font: inherit; font-size: 0.68rem; font-weight: 700;
+      padding: 5px 10px; border-radius: 999px; color: var(--muted);
+      background: rgba(255, 255, 255, 0.75); border: 1px solid rgba(255, 255, 255, 0.95);
+    }
+    .batch-chip.selected { color: #ffffff; background: linear-gradient(180deg, #FF6A54, #E3350D); border-color: transparent; }
+
+    /* ---------- Advanced drawer ---------- */
+    .advanced-drawer { margin-top: 2px; padding-top: 12px; border-top: 1px dashed rgba(22, 25, 34, 0.10); }
+    .advanced-drawer > summary {
+      display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+      font-size: 0.76rem; font-weight: 700; color: var(--muted);
+      padding: 4px 2px; transition: color 180ms ease;
+    }
+    .advanced-drawer > summary::-webkit-details-marker { display: none; }
+    .advanced-drawer > summary:hover { color: var(--ink); }
+    .advanced-drawer > summary::after {
+      content: "＋"; margin-left: auto; width: 22px; height: 22px; border-radius: 50%;
+      display: grid; place-items: center; font-size: 0.72rem; font-weight: 800;
+      color: var(--red); background: rgba(227, 53, 13, 0.08); border: 1px solid rgba(227, 53, 13, 0.12);
+    }
+    .advanced-drawer[open] > summary::after { content: "－"; }
+    .advanced-body { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+    .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .field label, .range-head label, .teach-toy label { display: block; margin-bottom: 6px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+    .select-wrap { position: relative; }
+    .select-wrap select {
+      appearance: none; -webkit-appearance: none; width: 100%;
+      padding: 10px 34px 10px 14px; border-radius: 14px;
+      font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--ink);
+      background: rgba(255, 255, 255, 0.72) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23647084' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center / 11px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(24, 32, 52, 0.04);
+      cursor: pointer;
+    }
+    .select-wrap select:focus-visible { outline: 2px solid rgba(227, 53, 13, 0.4); outline-offset: 1px; }
+
+    .range-box { padding: 10px 12px 6px; border-radius: 16px; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.88); }
+    .range-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .range-head label { margin-bottom: 0; }
+    #min-confidence-value { font-size: 0.76rem; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; }
+    input[type="range"] {
+      appearance: none; -webkit-appearance: none; width: 100%; height: 6px; margin: 12px 0 8px;
+      border-radius: 999px; cursor: pointer;
+      background: linear-gradient(90deg, #FF453A 0%, #E3350D var(--range-progress, 45%), rgba(22, 25, 34, 0.10) var(--range-progress, 45%));
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+      background: linear-gradient(180deg, #ffffff, #f2f4f9);
+      border: 2px solid #E3350D;
+      box-shadow: 0 2px 6px rgba(227, 53, 13, 0.35);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%; border: 2px solid #E3350D;
+      background: #ffffff; box-shadow: 0 2px 6px rgba(227, 53, 13, 0.35);
+    }
+
+    .toggle-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toggle-box {
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      padding: 8px 12px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--ink);
+      background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(255, 255, 255, 0.92);
+    }
+    .toggle-box input { width: 15px; height: 15px; accent-color: #E3350D; margin: 0; cursor: pointer; }
+    .toggle-box.disabled { opacity: 0.5; cursor: not-allowed; }
+    .toggle-box.disabled input { cursor: not-allowed; }
+
+    .proto-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .proto-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums;
+      background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(24, 32, 52, 0.05);
+    }
+    .proto-chip-remove {
+      display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+      border-radius: 50%; border: none; padding: 0; cursor: pointer; line-height: 1;
+      font-size: 0.8rem; font-weight: 800; color: #ffffff; background: rgba(227, 53, 13, 0.82);
+    }
+    .proto-chip-remove:hover { background: #E3350D; }
+    .proto-chip-remove:disabled { opacity: 0.5; cursor: not-allowed; }
+    #proto-clear { align-self: flex-start; }
+
+    .status-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .teach-toy { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.52); border: 1px solid rgba(255, 255, 255, 0.9); }
+    .teach-status { font-size: 0.72rem; line-height: 1.45; color: var(--muted); }
+    .teach-status.success { color: #0F7B4F; font-weight: 600; }
+    .teach-status.error { color: #C0261B; font-weight: 600; }
+
+    /* ---------- Entry card ---------- */
+    .entry-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .entry-number { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; color: var(--red); }
+    .entry-name { margin: 4px 0 0; font-size: clamp(1.3rem, 2.4vw, 1.72rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+    #entry-captures { flex: none; }
+
+    .art-frame {
+      position: relative; display: grid; place-items: center; min-height: 230px; padding: 16px;
+      border-radius: 24px; overflow: hidden;
+      background: radial-gradient(120% 90% at 50% 6%, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.7) 58%, rgba(255, 255, 255, 0.88) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      box-shadow: inset 0 1px 0 #ffffff, 0 14px 34px rgba(24, 32, 52, 0.06);
+    }
+    .art-frame::before {
+      content: ""; position: absolute; width: 74%; aspect-ratio: 1; border-radius: 50%;
+      border: 2px solid rgba(227, 53, 13, 0.09);
+      background: radial-gradient(circle at 50% 50%, rgba(227, 53, 13, 0.04) 0 44%, rgba(255, 255, 255, 0) 45%);
+    }
+    .art-frame::after {
+      content: ""; position: absolute; width: 84%; aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle, var(--entry-accent, #E3350D) 0%, rgba(255, 255, 255, 0) 66%);
+      opacity: 0.16; filter: blur(26px);
+      transition: background 400ms ease;
+    }
+    #entry-art { position: relative; z-index: 2; max-width: 86%; max-height: 280px; object-fit: contain; filter: drop-shadow(0 18px 28px rgba(24, 32, 52, 0.16)); }
+    .art-placeholder { position: relative; z-index: 2; text-align: center; font-size: 0.78rem; line-height: 1.6; color: var(--muted); }
+
+    .type-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .type-badge {
+      display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px;
+      font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 6px rgba(24, 32, 52, 0.12);
+    }
+    .measurements { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.76rem; font-weight: 600; color: var(--muted); }
+
+    .stats { display: flex; flex-direction: column; gap: 7px; }
+    .stat { display: grid; grid-template-columns: 46px 1fr 32px; align-items: center; gap: 10px; }
+    .stat-label { font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+    .stat-track { height: 6px; border-radius: 999px; background: rgba(22, 25, 34, 0.07); overflow: hidden; }
+    .stat-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #FF6B5B 0%, #E3350D 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5); transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .stat-value { font-size: 0.7rem; font-weight: 800; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+
+    .flavor {
+      margin: 0; padding: 12px 14px 12px 16px; border-radius: 4px 16px 16px 4px;
+      font-size: 0.78rem; line-height: 1.6; color: var(--muted);
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-left: 3px solid #E3350D;
+      box-shadow: 0 6px 16px rgba(24, 32, 52, 0.04);
+    }
+
+    .candidate-row { display: flex; flex-direction: column; gap: 6px; }
+    .candidate {
+      appearance: none; cursor: pointer; text-align: left;
+      padding: 9px 14px; border-radius: 14px;
+      font: inherit; font-size: 0.74rem; font-weight: 700; color: var(--ink);
+      background: rgba(255, 255, 255, 0.66);
+      border: 1px solid rgba(255, 255, 255, 0.94);
+      box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(24, 32, 52, 0.04);
+      transition: transform 160ms ease, border-color 160ms ease;
+    }
+    .candidate:hover:not(:disabled) { transform: translateX(2px); border-color: rgba(227, 53, 13, 0.35); }
+    .candidate:disabled { opacity: 0.55; cursor: default; }
+
+    .btn.capture { width: 100%; margin-top: 2px; padding: 14px 22px; font-size: 0.9rem; }
+
+    /* ---------- Bottom card ---------- */
+    .bottom-card { display: flex; flex-direction: column; gap: 16px; }
+    .wall-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .search {
+      flex: 1 1 260px; min-width: 0; padding: 10px 16px; border-radius: 999px;
+      font: inherit; font-size: 0.8rem; color: var(--ink);
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(24, 32, 52, 0.04);
+    }
+    .search::placeholder { color: #97a1b3; }
+    .search:focus-visible { outline: 2px solid rgba(227, 53, 13, 0.35); outline-offset: 1px; }
+    .filter-row { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(255, 255, 255, 0.9); }
+    .filter {
+      appearance: none; border: 0; cursor: pointer; padding: 7px 14px; border-radius: 999px;
+      font: inherit; font-size: 0.72rem; font-weight: 700; color: var(--muted); background: transparent;
+      transition: color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+    .filter:hover { color: var(--ink); }
+    .filter.active { color: #ffffff; background: linear-gradient(180deg, #FF6A54, #E3350D); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.66), 0 6px 14px rgba(227, 53, 13, 0.22); }
+
+    .gen-row {
+      display: flex; gap: 6px; margin-top: 4px; padding: 3px 2px 6px;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+      scrollbar-color: rgba(227, 53, 13, 0.22) transparent;
+      -webkit-overflow-scrolling: touch;
+    }
+    .gen-row::-webkit-scrollbar { height: 5px; }
+    .gen-row::-webkit-scrollbar-thumb { background: rgba(227, 53, 13, 0.2); border-radius: 999px; }
+    .gen-pill {
+      flex: 0 0 auto; appearance: none; cursor: pointer; padding: 6px 12px; border-radius: 999px;
+      font: inherit; font-size: 0.7rem; font-weight: 700; white-space: nowrap; color: var(--muted);
+      background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: inset 0 1px 0 #ffffff, 0 2px 8px rgba(24, 32, 52, 0.04);
+      transition: color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+    .gen-pill:hover { color: var(--ink); }
+    .gen-pill.active { color: #ffffff; background: linear-gradient(180deg, #FF6A54, #E3350D); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.66), 0 6px 14px rgba(227, 53, 13, 0.22); }
+    .load-more { grid-column: 1 / -1; justify-self: center; margin: 6px auto 2px; padding: 10px 22px; font-size: 0.76rem; }
+
+    .wall {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); gap: 10px;
+      max-height: 470px; overflow-y: auto; padding: 2px 4px 4px 2px;
+      scrollbar-width: thin; scrollbar-color: rgba(227, 53, 13, 0.25) transparent;
+    }
+    .wall::-webkit-scrollbar { width: 6px; }
+    .wall::-webkit-scrollbar-thumb { background: rgba(227, 53, 13, 0.22); border-radius: 999px; }
+    .mon-card {
+      position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 10px 8px; border-radius: 18px; cursor: pointer; font: inherit; color: var(--ink);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.58) 62%, rgba(255, 255, 255, 0.78) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.94);
+      box-shadow: inset 0 1px 0 #ffffff, 0 6px 18px rgba(24, 32, 52, 0.05);
+      transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+    }
+    .mon-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(24, 32, 52, 0.10); border-color: rgba(255, 255, 255, 1); }
+    .mon-art { width: 100%; height: 78px; object-fit: contain; }
+    .mon-card.locked .mon-art { filter: brightness(0) opacity(0.18); }
+    .mon-card.locked .mon-name { color: #a3abb9; }
+    .mon-noimg { width: 100%; height: 78px; display: grid; place-items: center; border-radius: 12px; background: rgba(22, 25, 34, 0.05); color: var(--muted); font-weight: 800; }
+    .mon-number { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.1em; color: var(--red); }
+    .mon-name { font-size: 0.66rem; font-weight: 700; text-align: center; line-height: 1.25; }
+    .capture-badge {
+      position: absolute; top: 7px; right: 7px; min-width: 19px; height: 19px; padding: 0 5px;
+      display: grid; place-items: center; border-radius: 999px;
+      font-size: 0.6rem; font-weight: 800; color: #ffffff;
+      background: linear-gradient(180deg, #FF6A54, #E3350D);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 3px 8px rgba(227, 53, 13, 0.3);
+    }
+
+    .sightings-list { display: flex; flex-direction: column; gap: 8px; max-height: 470px; overflow-y: auto; }
+    .sighting {
+      display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: 16px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.56) 60%, rgba(255, 255, 255, 0.76) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.94);
+      box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(24, 32, 52, 0.04);
+    }
+    .sighting img { width: 46px; height: 46px; object-fit: contain; }
+    .sighting .mon-noimg { width: 46px; height: 46px; }
+    .sighting-name { font-size: 0.78rem; font-weight: 800; }
+    .sighting-meta { margin-top: 2px; font-size: 0.66rem; color: var(--muted); }
+    .sighting-confidence { font-size: 0.76rem; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; }
+
+    .empty { grid-column: 1 / -1; padding: 26px; text-align: center; font-size: 0.78rem; color: var(--muted); }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+      #entry-card { position: static; }
+    }
+    @media (max-width: 560px) {
+      .shell { padding: 18px 14px 44px; }
+      .card { padding: 16px; border-radius: 24px; }
+      .topbar { align-items: flex-start; }
+      .progress-card { width: 100%; }
+      .tabs { width: 100%; }
+      .tab { flex: 1 1 0; padding: 10px 10px; text-align: center; }
+      .video-wrap { min-height: 190px; }
+      .button-row .btn { flex: 1 1 auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .orb { animation: none; }
+      * { transition-duration: 1ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-red"></span>
+    <span class="orb orb-coral"></span>
+    <span class="orb orb-sky"></span>
+    <span class="poke-ring"></span>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-lens" aria-hidden="true"></span>
+        <div class="brand-copy">
+          <p class="eyebrow">POKÉDEX · GEN 1–9</p>
+          <h1>AI 宝可梦实景图鉴 · AI Pokédex</h1>
+        </div>
+      </div>
+      <div class="progress-card glass-surface">
+        <div class="progress-label"><span>图鉴解锁进度</span><span id="progress-text">已解锁 0 / 1025</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      </div>
+    </header>
+
+    <section class="main-grid">
+      <article class="card panel glass-surface">
+        <div class="tabs" role="tablist">
+          <button class="tab active" id="camera-tab" type="button" role="tab" aria-selected="true">实时摄像头 / Live Webcam</button>
+          <button class="tab" id="upload-tab" type="button" role="tab" aria-selected="false">图片上传 / Image Upload</button>
+        </div>
+
+        <section id="camera-panel">
+          <div class="video-wrap"><video id="camera-video" autoplay playsinline muted></video><canvas id="box-overlay"></canvas></div>
+          <div class="button-row">
+            <button class="btn" id="camera-start" type="button">Start Camera / 开启</button>
+            <button class="btn secondary" id="camera-stop" type="button" disabled>Stop Camera / 关闭</button>
+            <button class="btn secondary" id="scan-now" type="button" disabled>立即扫描 / Scan Now</button>
+          </div>
+          <canvas id="camera-canvas" hidden></canvas>
+          <canvas id="sampling-canvas" width="64" height="48" hidden></canvas>
+        </section>
+
+        <section id="upload-panel" hidden>
+          <label class="drop-zone" id="drop-zone" for="file-input">
+            <span class="drop-icon" aria-hidden="true">↑</span>
+            <span class="drop-title">拖拽图片到此处 / Drop an image</span>
+            <span class="drop-sub">或点击选择本地图片 · JPG / PNG</span>
+            <span class="drop-name" id="upload-name">尚未选择文件 / No file selected</span>
+            <input id="file-input" type="file" accept="image/*" hidden>
+          </label>
+          <figure class="upload-preview" id="upload-preview" hidden><figcaption>Annotated Detection / 检测结果</figcaption><img id="annotated-preview" alt="Annotated upload preview"></figure>
+          <button class="btn" id="upload-predict" type="button" disabled>开始识别 / Analyze Image</button>
+        </section>
+
+        <div class="status-row">
+          <div class="status-message" id="status-message">选择摄像头或上传图片，开始 AI 宝可梦识别。</div>
+          <span class="pill smart" id="sampling-pill">Smart Sampling: Ready</span>
+        </div>
+
+        <section class="subjects-section" id="subjects-section" hidden><h3>已提取主体 / Extracted Subjects</h3><div class="subject-strip" id="subject-strip"></div></section>
+        <section class="batch-bar" id="batch-bar" hidden><strong class="batch-title" id="batch-title"></strong><div class="batch-chips" id="batch-chips"></div><button class="btn secondary" id="capture-all" type="button">全部收录本帧 / Capture All</button></section>
+        <figure class="gradcam-preview" id="gradcam-preview" hidden><figcaption>Grad-CAM / 热力图</figcaption><img id="gradcam-image" alt="Grad-CAM overlay"></figure>
+
+        <details class="advanced-drawer">
+          <summary>高级设置与公仔录入 / Advanced</summary>
+          <div class="advanced-body">
+            <div class="field-grid">
+              <div class="field">
+                <label for="model-select">识别模型 / Model</label>
+                <div class="select-wrap"><select id="model-select"><option>Loading…</option></select></div>
+              </div>
+              <div class="field">
+                <label for="detect-mode">主体提取模式 / Detection Mode</label>
+                <div class="select-wrap">
+                  <select id="detect-mode">
+                    <option value="auto">自动提取多主体 (SSD + 显著性，排除人脸)</option>
+                    <option value="center_box">中心取景框 (仅识别框内，无背景干扰)</option>
+                    <option value="saliency">显著性轮廓提取 (适合桌面卡牌/画作)</option>
+                    <option value="full_frame">整图识别 (不裁切)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="range-box">
+              <div class="range-head"><label for="min-confidence">拒识阈值 / Min Confidence</label><span id="min-confidence-value">45%</span></div>
+              <input id="min-confidence" type="range" min="0.15" max="0.90" step="0.05" value="0.45">
+            </div>
+
+            <div class="toggle-grid">
+              <label class="toggle-box" id="auto-box"><input id="auto-capture" type="checkbox" checked><span>自动收录 / Auto-Capture</span></label>
+              <label class="toggle-box"><input id="smart-sampling" type="checkbox" checked><span>智能防抖节流 / Smart Sampling</span></label>
+              <label class="toggle-box" id="gradcam-box"><input id="gradcam-toggle" type="checkbox" checked><span>Grad-CAM</span></label>
+              <label class="toggle-box"><input id="mirror-camera" type="checkbox"><span>镜像画面 / Mirror</span></label>
+              <label class="toggle-box"><input id="voice-readout" type="checkbox"><span>语音播报 / Voice</span></label>
+              <label class="toggle-box"><input id="show-rejected-boxes" type="checkbox"><span>显示拒识框 / Debug Boxes</span></label>
+            </div>
+
+            <div class="status-strip"><span class="pill" id="fps-pill">Live FPS: --</span><span class="pill" id="latency-pill">Latency: -- ms</span><span class="pill backend" id="backend-pill">Engine: --</span></div>
+
+            <section class="teach-toy" id="teach-toy-section" aria-label="Teach My Toy">
+              <div>
+                <label for="teach-pokemon-id">目标宝可梦 / Target Pokémon</label>
+                <input class="search" id="teach-pokemon-search" type="search" placeholder="筛选宝可梦名称或 #ID…">
+                <div class="select-wrap"><select id="teach-pokemon-id"><option value="">Loading Pokédex…</option></select></div>
+              </div>
+              <button class="btn secondary" id="teach-toy-button" type="button" disabled>录入当前裁切为真实公仔 / Teach My Toy</button>
+              <div class="teach-status" id="teach-status">拍摄或上传真实公仔后，可为选中主体录入少样本原型。</div>
+              <div class="proto-list" id="proto-list" hidden></div>
+              <button class="btn secondary" id="proto-clear" type="button" hidden>清空原型 / Clear Prototypes</button>
+            </section>
+          </div>
+        </details>
+      </article>
+
+      <aside class="card panel glass-surface" id="entry-card">
+        <div class="entry-head">
+          <div>
+            <div class="entry-number" id="entry-number">#---</div>
+            <h2 class="entry-name" id="entry-name">选择一只宝可梦</h2>
+          </div>
+          <div class="pill" id="entry-captures">尚未发现</div>
+        </div>
+        <div class="art-frame"><img id="entry-art" alt="Pokémon artwork" hidden><div class="art-placeholder" id="art-placeholder">点击下方图鉴卡片<br>查看官方插画与图鉴资料</div></div>
+        <div class="type-row" id="type-row"></div>
+        <div class="measurements"><span id="height-text">身高 -- m</span><span id="weight-text">体重 -- kg</span></div>
+        <div class="stats" id="stats-grid"></div>
+        <blockquote class="flavor" id="flavor-text">等待识别结果或被选中的图鉴条目。</blockquote>
+        <div class="candidate-row" id="candidate-row"></div>
+        <button class="btn capture" id="capture-button" type="button" disabled>收录到我的图鉴 / Capture</button>
+      </aside>
+    </section>
+
+    <section class="card bottom-card glass-surface">
+      <div class="tabs" role="tablist">
+        <button class="tab active" id="wall-tab" type="button" role="tab" aria-selected="true">图鉴墙 / Pokédex (1025)</button>
+        <button class="tab" id="sightings-tab" type="button" role="tab" aria-selected="false">遭遇记录 / Recent Sightings</button>
+      </div>
+      <div id="wall-panel">
+        <div class="wall-toolbar">
+          <input class="search" id="wall-search" type="search" placeholder="搜索中文名、English name 或 #ID">
+          <div class="filter-row">
+            <button class="filter active" type="button" data-filter="all">全部</button>
+            <button class="filter" type="button" data-filter="discovered">已解锁</button>
+            <button class="filter" type="button" data-filter="locked">未解锁</button>
+          </div>
+        </div>
+        <div class="gen-row" id="gen-filter-row" role="tablist" aria-label="Generation Filter">
+          <button class="gen-pill active" type="button" data-gen="all">全部</button>
+          <button class="gen-pill" type="button" data-gen="1">G1 关都</button>
+          <button class="gen-pill" type="button" data-gen="2">G2 城都</button>
+          <button class="gen-pill" type="button" data-gen="3">G3 丰缘</button>
+          <button class="gen-pill" type="button" data-gen="4">G4 神奥</button>
+          <button class="gen-pill" type="button" data-gen="5">G5 合众</button>
+          <button class="gen-pill" type="button" data-gen="6">G6 卡洛斯</button>
+          <button class="gen-pill" type="button" data-gen="7">G7 阿罗拉</button>
+          <button class="gen-pill" type="button" data-gen="8">G8 伽勒尔</button>
+          <button class="gen-pill" type="button" data-gen="9">G9 帕底亚</button>
+        </div>
+        <div class="wall" id="pokedex-wall"></div>
+      </div>
+      <div id="sightings-panel" hidden><div class="sightings-list" id="sightings-list"></div></div>
+    </section>
+  </main>
+
+  <script>
+    const TYPE_COLORS = {normal:'#A8A77A',fire:'#EE8130',water:'#6390F0',electric:'#F7D02C',grass:'#7AC74C',ice:'#96D9D6',fighting:'#C22E28',poison:'#A33EA1',ground:'#E2BF65',flying:'#A98FF3',psychic:'#F95587',bug:'#A6B91A',rock:'#B6A136',ghost:'#735797',dragon:'#6F35FC',dark:'#705746',steel:'#B7B7CE',fairy:'#D685AD'};
+    const STAT_LABELS = {hp:'HP',attack:'攻击',defense:'防御',sp_atk:'特攻',sp_def:'特防',speed:'速度'};
+    const modelSelect = document.getElementById('model-select');
+    const gradcamToggle = document.getElementById('gradcam-toggle');
+    const gradcamBox = document.getElementById('gradcam-box');
+    const autoCapture = document.getElementById('auto-capture');
+    const autoBox = document.getElementById('auto-box');
+    const detectMode = document.getElementById('detect-mode');
+    const minConfidence = document.getElementById('min-confidence');
+    const minConfidenceValue = document.getElementById('min-confidence-value');
+    const video = document.getElementById('camera-video');
+    const cameraCanvas = document.getElementById('camera-canvas');
+    const samplingCanvas = document.getElementById('sampling-canvas');
+    const boxOverlay = document.getElementById('box-overlay');
+    const cameraStart = document.getElementById('camera-start');
+    const cameraStop = document.getElementById('camera-stop');
+    const statusMessage = document.getElementById('status-message');
+    const backendPill = document.getElementById('backend-pill');
+    const latencyPill = document.getElementById('latency-pill');
+    const fpsPill = document.getElementById('fps-pill');
+    const gradcamPreview = document.getElementById('gradcam-preview');
+    const gradcamImage = document.getElementById('gradcam-image');
+    const captureButton = document.getElementById('capture-button');
+    const teachPokemonSelect = document.getElementById('teach-pokemon-id');
+    const teachPokemonSearch = document.getElementById('teach-pokemon-search');
+    const teachToyButton = document.getElementById('teach-toy-button');
+    const teachStatus = document.getElementById('teach-status');
+    const smartSampling = document.getElementById('smart-sampling');
+    const scanNowButton = document.getElementById('scan-now');
+    const samplingPill = document.getElementById('sampling-pill');
+    const batchBar = document.getElementById('batch-bar');
+    const batchTitle = document.getElementById('batch-title');
+    const batchChips = document.getElementById('batch-chips');
+    const captureAllButton = document.getElementById('capture-all');
+    const entryCard = document.getElementById('entry-card');
+    const modelsById = new Map();
+    const pokemonById = new Map();
+    const pokemonBySlug = new Map();
+    const captureCooldowns = new Map();
+    const autoCaptureStreak = new Map();
+    const voiceCooldowns = new Map();
+    const mirrorCamera = document.getElementById('mirror-camera');
+    const voiceReadout = document.getElementById('voice-readout');
+    const showRejectedBoxes = document.getElementById('show-rejected-boxes');
+    const protoList = document.getElementById('proto-list');
+    const protoClearButton = document.getElementById('proto-clear');
+    let selectedPokemon = null;
+    let selectedSubject = null;
+    let selectedConfidence = null;
+    let activeInput = 'camera';
+    let activeFilter = 'all';
+    let activeGeneration = 'all';
+    let wallLimit = 160;
+    let allPokemonOptions = [];
+    let currentSubjects = [];
+    let cameraStream = null;
+    let cameraRunning = false;
+    let webcamBusy = false;
+    let manualScanPending = false;
+    let webcamTimer = null;
+    let cameraLoopToken = 0;
+    let frameTimestamps = [];
+    let prevFrameData = null;
+    let lastAnalyzedFrameData = null;
+    let lastAnalyzedAt = 0;
+    let selectedUpload = null;
+    let currentInputImageB64 = null;
+    let gradcamPreference = true;
+    let lastConfirmedWebcam = null;
+    let trackedOverlays = [];
+    let overlayAnimId = null;
+
+    function setStatus(text, error = false) { statusMessage.textContent = text; statusMessage.classList.toggle('error', error); }
+    function setSamplingStatus(text, state = '') { samplingPill.textContent = text; samplingPill.className = `pill smart ${state}`; }
+    function computeFrameDiff(a, b) {
+      if (!a || !b) return 255.0;
+      let total = 0.0; const pixels = Math.min(a.length, b.length) / 4;
+      for (let index = 0; index < a.length && index < b.length; index += 4) {
+        total += Math.abs(a[index] - b[index]) + Math.abs(a[index + 1] - b[index + 1]) + Math.abs(a[index + 2] - b[index + 2]);
+      }
+      return pixels > 0 ? total / (pixels * 3) : 255.0;
+    }
+    function setTeachStatus(text, state = '') { teachStatus.textContent = text; teachStatus.className = `teach-status ${state}`; }
+    function engineLabel(format, modelName = '') {
+      if (/siglip/i.test(String(modelName || ''))) return 'SigLIP-2 ViT-B-16';
+      if (format === 'clip_vit_b16') return 'CLIP ViT-B-16';
+      if (format === 'onnx_fp32') return 'ONNX FP32';
+      if (format === 'onnx_int8') return 'ONNX INT8';
+      return 'PyTorch';
+    }
+    function padId(id) { return String(id).padStart(3, '0'); }
+    function currentModel() { return modelsById.get(modelSelect.value) || null; }
+    function updateTeachButton() {
+      const hasImage = Boolean((selectedSubject && selectedSubject.crop_image_b64) || currentInputImageB64);
+      teachToyButton.disabled = !hasImage || !teachPokemonSelect.value;
+    }
+    function requestData() {
+      const model = currentModel();
+      return {model_id: modelSelect.value, topk: 3, include_gradcam: gradcamToggle.checked && !gradcamToggle.disabled, detect_mode: detectMode.value, min_confidence: Number(minConfidence.value), max_subjects: 16, fast_mode: activeInput === 'camera', include_full_frame: activeInput === 'upload', include_annotated: activeInput === 'upload'};
+    }
+    function updateGradcam() {
+      const model = currentModel();
+      const available = Boolean(model && model.backend === 'pytorch' && model.supports_gradcam);
+      gradcamToggle.disabled = !available;
+      gradcamToggle.checked = available ? gradcamPreference : false;
+      gradcamBox.classList.toggle('disabled', !available);
+      gradcamBox.title = available ? 'PyTorch 支持热力图；关闭可提高 Webcam FPS。' : 'ONNX Runtime 模型不支持 Grad-CAM / Not available for ONNX Runtime';
+    }
+    function updateProgress(progress) {
+      const discovered = Number(progress.discovered || 0);
+      const target = Math.max(1, Number(progress.total || 151));
+      document.getElementById('progress-text').textContent = `已解锁 ${discovered} / ${target}`;
+      document.getElementById('progress-fill').style.width = `${Math.min(100, discovered / target * 100)}%`;
+      const wallTab = document.getElementById('wall-tab');
+      if (wallTab) wallTab.textContent = `图鉴墙 / Pokédex (${target})`;
+    }
+
+    async function loadModels() {
+      try {
+        const response = await fetch('/api/models'); const data = await response.json();
+        modelSelect.replaceChildren(); modelsById.clear();
+        if (!data.models.length) { modelSelect.add(new Option('No models found', '')); updateGradcam(); return; }
+        data.models.forEach(model => { modelsById.set(model.id, model); const scoreLabel = model.val_acc == null ? '推荐' : `${(model.val_acc * 100).toFixed(1)}%`; modelSelect.add(new Option(`${model.label} · ${scoreLabel}`, model.id)); });
+        const clipDefault = data.models.find(model => String(model.format || '').toLowerCase() === 'clip_vit_b16') || data.models.find(model => /clip/i.test(`${model.id} ${model.label || ''}`));
+        if (clipDefault) modelSelect.value = clipDefault.id;
+        updateGradcam();
+      } catch (error) { setStatus('模型列表加载失败 / Failed to load models', true); }
+    }
+
+    function populateTeachOptions(query = '') {
+      const q = String(query || '').trim().toLowerCase();
+      const previous = teachPokemonSelect.value;
+      teachPokemonSelect.replaceChildren();
+      const options = !q ? allPokemonOptions : allPokemonOptions.filter(option => option.search.includes(q));
+      options.forEach(option => teachPokemonSelect.add(new Option(option.label, option.value)));
+      if (previous && options.some(option => option.value === previous)) teachPokemonSelect.value = previous;
+      else if (options.length) teachPokemonSelect.value = options[0].value;
+      updateTeachButton();
+    }
+
+    async function refreshPokedex() {
+      try {
+        const response = await fetch('/api/pokedex'); const data = await response.json();
+        pokemonById.clear(); pokemonBySlug.clear();
+        data.pokemon.forEach(entry => { pokemonById.set(entry.id, entry); pokemonBySlug.set(entry.slug, entry); });
+        allPokemonOptions = data.pokemon.map(entry => ({value: String(entry.id), label: `#${padId(entry.id)} ${entry.name_zh} / ${entry.name_en}`, search: `#${padId(entry.id)} ${entry.id} ${entry.name_zh} ${entry.name_en} ${entry.slug}`.toLowerCase()}));
+        populateTeachOptions(teachPokemonSearch ? teachPokemonSearch.value : '');
+        updateProgress(data.progress); renderWall();
+        if (!selectedPokemon && data.pokemon.length) {
+          const initial = data.pokemon.find(entry => entry.discovered) || data.pokemon[0];
+          showPokemon(initial, false);
+        } else if (selectedPokemon && pokemonById.has(selectedPokemon.id)) {
+          showPokemon(pokemonById.get(selectedPokemon.id), false);
+        }
+      } catch (error) { setStatus('图鉴数据加载失败 / Failed to load Pokédex', true); }
+    }
+
+    function renderWall() {
+      const wall = document.getElementById('pokedex-wall'); wall.replaceChildren();
+      const query = document.getElementById('wall-search').value.trim().toLowerCase();
+      const entries = [...pokemonById.values()].filter(entry => {
+        const filterOk = activeFilter === 'all' || (activeFilter === 'discovered' ? entry.discovered : !entry.discovered);
+        const genOk = activeGeneration === 'all' || String(entry.generation || 1) === activeGeneration;
+        const haystack = `${entry.name_zh} ${entry.name_en} #${padId(entry.id)} ${entry.id} ${entry.slug} gen ${entry.generation}`.toLowerCase();
+        return filterOk && genOk && (!query || haystack.includes(query));
+      });
+      if (!entries.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = '没有符合条件的图鉴条目 / No Pokémon found'; wall.appendChild(empty); return; }
+      entries.slice(0, wallLimit).forEach(entry => {
+        const button = document.createElement('button'); button.type = 'button'; button.className = `mon-card ${entry.discovered ? 'discovered' : 'locked'}`;
+        if (entry.artwork_url) { const img = document.createElement('img'); img.className = 'mon-art'; img.src = entry.artwork_url; img.alt = entry.name_en; img.loading = 'lazy'; button.appendChild(img); }
+        else { const placeholder = document.createElement('div'); placeholder.className = 'mon-noimg'; placeholder.textContent = '?'; button.appendChild(placeholder); }
+        if (entry.capture_count > 0) { const badge = document.createElement('span'); badge.className = 'capture-badge'; badge.textContent = entry.capture_count; button.appendChild(badge); }
+        const number = document.createElement('div'); number.className = 'mon-number'; number.textContent = `#${padId(entry.id)}`;
+        const name = document.createElement('div'); name.className = 'mon-name'; name.textContent = `${entry.name_zh} / ${entry.name_en}`;
+        button.append(number, name); button.addEventListener('click', () => showPokemon(entry, false)); wall.appendChild(button);
+      });
+      if (entries.length > wallLimit) {
+        const more = document.createElement('button'); more.type = 'button'; more.className = 'btn secondary load-more';
+        more.textContent = `加载更多 / Load More (${entries.length - wallLimit})`;
+        more.addEventListener('click', () => { wallLimit += 160; renderWall(); });
+        wall.appendChild(more);
+      }
+    }
+
+    function showPokemon(entry, preserveCandidates = false) {
+      if (!entry) return; selectedPokemon = entry;
+      if (entryCard) entryCard.style.setProperty('--entry-accent', TYPE_COLORS[entry.types && entry.types[0]] || '#60a5fa');
+      document.getElementById('entry-number').textContent = `#${padId(entry.id)}${entry.generation ? ` · GEN ${entry.generation}` : ''}`;
+      document.getElementById('entry-name').textContent = `${entry.name_zh} / ${entry.name_en}`;
+      document.getElementById('entry-captures').textContent = entry.discovered ? `已发现 ${entry.capture_count} 次` : '尚未发现';
+      const art = document.getElementById('entry-art'); const placeholder = document.getElementById('art-placeholder');
+      if (entry.artwork_url) { art.src = entry.artwork_url; art.hidden = false; placeholder.hidden = true; } else { art.hidden = true; placeholder.hidden = false; placeholder.textContent = '暂无官方插画 / No artwork available'; }
+      const typeRow = document.getElementById('type-row'); typeRow.replaceChildren();
+      entry.types.forEach((type, index) => { const badge = document.createElement('span'); badge.className = 'type-badge'; badge.style.background = TYPE_COLORS[type] || '#60708a'; badge.style.color = type === 'electric' || type === 'ice' ? '#1b1b1b' : '#fff'; badge.textContent = `${entry.types_zh[index] || type} / ${type}`; typeRow.appendChild(badge); });
+      document.getElementById('height-text').textContent = `身高 ${entry.height_m == null ? '--' : Number(entry.height_m).toFixed(1)} m`;
+      document.getElementById('weight-text').textContent = `体重 ${entry.weight_kg == null ? '--' : Number(entry.weight_kg).toFixed(1)} kg`;
+      const statsGrid = document.getElementById('stats-grid'); statsGrid.replaceChildren();
+      Object.entries(STAT_LABELS).forEach(([key, label]) => { const value = Number(entry[key] || 0); const row = document.createElement('div'); row.className = 'stat'; const name = document.createElement('span'); name.className = 'stat-label'; name.textContent = label; const track = document.createElement('div'); track.className = 'stat-track'; const fill = document.createElement('div'); fill.className = 'stat-fill'; fill.style.width = `${Math.min(100, value / 255 * 100)}%`; track.appendChild(fill); const score = document.createElement('span'); score.className = 'stat-value'; score.textContent = value; row.append(name, track, score); statsGrid.appendChild(row); });
+      document.getElementById('flavor-text').textContent = entry.flavor_text_zh || 'No Pokédex description available.';
+      if (!preserveCandidates) document.getElementById('candidate-row').replaceChildren();
+      captureButton.disabled = false; captureButton.textContent = '收录到我的图鉴 / Capture';
+    }
+
+    function renderCandidates(predictions) {
+      const row = document.getElementById('candidate-row'); row.replaceChildren();
+      predictions.forEach((prediction, index) => { const button = document.createElement('button'); button.type = 'button'; button.className = 'candidate'; const pokemon = prediction.pokemon; button.textContent = `${index + 1}. ${pokemon ? `${pokemon.name_zh} / ${pokemon.name_en}` : prediction.class_name} · ${(prediction.probability * 100).toFixed(1)}%`; if (pokemon) button.addEventListener('click', () => showPokemon(pokemon, true)); else button.disabled = true; row.appendChild(button); });
+    }
+
+    function renderSubjectGradcam(subject) {
+      const image = subject && subject.gradcam_image_b64;
+      const hasGradcam = typeof image === 'string' && image.length > 0;
+      gradcamPreview.hidden = !hasGradcam;
+      if (hasGradcam) gradcamImage.src = image;
+      else gradcamImage.removeAttribute('src');
+    }
+
+    function showUnknownSubject(subject) {
+      selectedPokemon = null;
+      if (entryCard) entryCard.style.setProperty('--entry-accent', '#e3350d');
+      const reason = subject.reject_reason || 'low_confidence';
+      document.getElementById('entry-number').textContent = '#---';
+      document.getElementById('entry-name').textContent = '非宝可梦 / Unknown';
+      document.getElementById('entry-captures').textContent = `拒识原因 / Reason: ${reason}`;
+      const art = document.getElementById('entry-art'); const placeholder = document.getElementById('art-placeholder');
+      art.hidden = true; art.removeAttribute('src'); placeholder.hidden = false; placeholder.textContent = '未通过拒识阈值 / Rejected by confidence gate';
+      document.getElementById('type-row').replaceChildren();
+      document.getElementById('height-text').textContent = '身高 -- m';
+      document.getElementById('weight-text').textContent = '体重 -- kg';
+      document.getElementById('stats-grid').replaceChildren();
+      document.getElementById('flavor-text').textContent = `疑似 / Best guess: ${subject.best_guess_name || 'Unknown'} · ${(Number(subject.confidence) * 100).toFixed(1)}% · 拒识原因 / Reject reason: ${reason} · 检测来源: ${subject.detector_source}`;
+      captureButton.disabled = true;
+    }
+
+    function focusSubject(subject) {
+      if (!subject) return;
+      selectedSubject = subject;
+      selectedConfidence = Number(subject.confidence);
+      if (subject.top_pokemon) teachPokemonSelect.value = String(subject.top_pokemon.id);
+      updateTeachButton();
+      renderCandidates(subject.predictions || []);
+      renderSubjectGradcam(subject);
+      if (subject.is_pokemon === true && subject.top_pokemon) {
+        showPokemon(subject.top_pokemon, true);
+        setStatus(`识别成功：${subject.top_pokemon.name_zh} / ${subject.top_pokemon.name_en}`);
+      } else {
+        showUnknownSubject(subject);
+        setStatus('主体已拒识为非宝可梦 / Subject rejected as Unknown');
+      }
+    }
+
+    function selectSubject(subject) {
+      focusSubject(subject);
+      renderSubjects(currentSubjects);
+      renderBatchSummary();
+      if (activeInput === 'camera') drawDetectionOverlay(currentSubjects);
+    }
+
+    function recognizedSubjects() {
+      return currentSubjects.filter(subject => subject.is_pokemon === true && subject.top_pokemon);
+    }
+
+    function renderBatchSummary() {
+      const recognized = recognizedSubjects();
+      batchBar.hidden = recognized.length === 0;
+      batchChips.replaceChildren();
+      if (!recognized.length) return;
+      batchTitle.textContent = `本帧识别到 ${recognized.length} 只宝可梦`;
+      recognized.forEach(subject => {
+        const chip = document.createElement('button'); chip.type = 'button'; chip.className = `batch-chip ${subject === selectedSubject ? 'selected' : ''}`;
+        chip.textContent = `#${padId(subject.top_pokemon.id)} ${subject.top_pokemon.name_zh} ${(Number(subject.confidence) * 100).toFixed(0)}%`;
+        chip.addEventListener('click', () => selectSubject(subject)); batchChips.appendChild(chip);
+      });
+    }
+
+    async function captureAllRecognized() {
+      const unique = new Map();
+      recognizedSubjects().forEach(subject => {
+        const pokemonId = subject.top_pokemon.id;
+        const previous = unique.get(pokemonId);
+        if (!previous || subject.confidence > previous.confidence) unique.set(pokemonId, subject);
+      });
+      const model = currentModel();
+      if (!unique.size || !model) return;
+      captureAllButton.disabled = true; let captured = 0; const failures = [];
+      for (const subject of unique.values()) {
+        try {
+          const response = await fetch('/api/sightings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pokemon_id:subject.top_pokemon.id, confidence:Number(subject.confidence), source:activeInput === 'camera' ? 'webcam' : 'upload', model_name:model.model_name})});
+          const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Capture failed');
+          captured += 1; updateProgress(data.progress);
+        } catch (error) { failures.push(error.message || 'Capture failed'); }
+      }
+      await refreshPokedex(); await loadSightings();
+      setStatus(failures.length ? `本帧已收录 ${captured} 只，${failures.length} 只失败 / ${captured} captured, ${failures.length} failed` : `本帧已收录 ${captured} 只唯一宝可梦 / Captured ${captured} unique Pokémon`, failures.length > 0);
+      captureAllButton.disabled = false;
+    }
+
+    function renderSubjects(subjects) {
+      const section = document.getElementById('subjects-section');
+      const strip = document.getElementById('subject-strip');
+      strip.replaceChildren(); section.hidden = !subjects.length;
+      subjects.forEach(subject => {
+        const card = document.createElement('button'); card.type = 'button';
+        card.className = `subject-card ${subject.is_pokemon ? 'accepted' : ''} ${subject === selectedSubject ? 'selected' : ''}`;
+        const image = document.createElement('img'); image.src = subject.cutout_image_b64 || subject.crop_image_b64; image.alt = subject.display_name;
+        const name = document.createElement('div'); name.className = 'subject-card-name';
+        name.textContent = subject.is_pokemon && subject.top_pokemon ? `#${padId(subject.top_pokemon.id)} ${subject.top_pokemon.name_zh} / ${subject.top_pokemon.name_en}` : `疑似 / Unknown: ${subject.best_guess_name || 'Unknown'}`;
+        const meta = document.createElement('div'); meta.className = 'subject-card-meta';
+        const confidence = document.createElement('span'); confidence.textContent = `${(Number(subject.confidence) * 100).toFixed(1)}%`;
+        const source = document.createElement('span'); source.className = 'source-badge'; source.textContent = subject.detector_source;
+        meta.append(confidence, source); card.append(image, name, meta);
+        card.addEventListener('click', () => selectSubject(subject));
+        strip.appendChild(card);
+      });
+    }
+
+    function videoContentRect(canvasWidth, canvasHeight) {
+      if (!video.videoWidth || !video.videoHeight) return {x: 0, y: 0, width: canvasWidth, height: canvasHeight};
+      const scale = Math.min(canvasWidth / video.videoWidth, canvasHeight / video.videoHeight);
+      const width = video.videoWidth * scale; const height = video.videoHeight * scale;
+      return {x: (canvasWidth - width) / 2, y: (canvasHeight - height) / 2, width, height};
+    }
+
+    function roundedRectPath(context, x, y, width, height, radius) {
+      const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+      context.beginPath();
+      if (typeof context.roundRect === 'function') { context.roundRect(x, y, width, height, r); return; }
+      context.moveTo(x + r, y);
+      context.arcTo(x + width, y, x + width, y + height, r);
+      context.arcTo(x + width, y + height, x, y + height, r);
+      context.arcTo(x, y + height, x, y, r);
+      context.arcTo(x, y, x + width, y, r);
+      context.closePath();
+    }
+
+    function drawDetectionOverlay(subjects) {
+      syncOverlayTracks(subjects || []);
+    }
+
+    function rectsOverlap(a, b) {
+      return !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+    }
+
+    function rectOverlapArea(r, b) {
+      const x = Math.max(0, Math.min(r.x + r.w, b.right) - Math.max(r.x, b.left));
+      const y = Math.max(0, Math.min(r.y + r.h, b.bottom) - Math.max(r.y, b.top));
+      return x * y;
+    }
+
+    function rectEdgeDistance(r, box) {
+      const dx = Math.max(box.left - (r.x + r.w), r.x - box.right, 0);
+      const dy = Math.max(box.top - (r.y + r.h), r.y - box.bottom, 0);
+      return Math.hypot(dx, dy);
+    }
+
+    // 2D Smart Multi-Anchor Layout Engine.
+    // boxRect: {left, top, right, bottom}; placedLabels & allBoxRects are arrays;
+    // contentRect: {x, y, width, height}. Returns {x, y, w, h}.
+    function resolveLabelPosition(boxRect, pillW, pillH, placedLabels, allBoxRects, contentRect) {
+      const placed = placedLabels || [];
+      const boxes = allBoxRects || [];
+      const area = contentRect || {x: 0, y: 0, width: boxOverlay.width, height: boxOverlay.height};
+      const minX = area.x + 2;
+      const minY = area.y + 2;
+      const maxX = area.x + area.width - pillW - 2;
+      const maxY = area.y + area.height - pillH - 2;
+      const clampX = v => Math.max(minX, Math.min(Math.max(minX, maxX), v));
+      const clampY = v => Math.max(minY, Math.min(Math.max(minY, maxY), v));
+      const centerX = (boxRect.left + boxRect.right) / 2;
+      const gap = 6;
+      const raw = [
+        {ax: centerX - pillW / 2, ay: boxRect.top - pillH - gap},      // centered-above
+        {ax: centerX - pillW / 2, ay: boxRect.bottom + gap},           // centered-below
+        {ax: boxRect.left, ay: boxRect.top - pillH - gap},             // left-above
+        {ax: boxRect.right - pillW, ay: boxRect.top - pillH - gap},    // right-above
+        {ax: boxRect.left, ay: boxRect.bottom + gap},                  // left-below
+        {ax: boxRect.right - pillW, ay: boxRect.bottom + gap},         // right-below
+        {ax: centerX - pillW / 2, ay: boxRect.top + 4},                // inside-top
+        {ax: centerX - pillW / 2, ay: boxRect.bottom - pillH - 4},     // inside-bottom
+        {ax: centerX - pillW / 2, ay: boxRect.top - pillH - gap - (pillH + 4)},  // nudge up from above
+        {ax: centerX - pillW / 2, ay: boxRect.top - pillH - gap + (pillH + 4)},  // nudge down from above
+        {ax: centerX - pillW / 2, ay: boxRect.bottom + gap - (pillH + 4)},       // nudge up from below
+        {ax: centerX - pillW / 2, ay: boxRect.bottom + gap + (pillH + 4)}        // nudge down from below
+      ];
+      const candidates = raw.map(item => ({x: clampX(item.ax), y: clampY(item.ay), w: pillW, h: pillH}));
+      let best = candidates[0];
+      let bestCost = Infinity;
+      for (const cand of candidates) {
+        let placedSum = 0;
+        for (const p of placed) placedSum += rectOverlapArea(cand, p);
+        let boxSum = 0;
+        for (const b of boxes) boxSum += rectOverlapArea(cand, b);
+        const edgeDist = rectEdgeDistance(cand, boxRect);
+        const cost = 10000 * placedSum + 12 * boxSum + 0.15 * edgeDist;
+        if (cost < bestCost) { bestCost = cost; best = cand; }
+      }
+      return best;
+    }
+
+    function drawCornerBrackets(ctx, left, top, width, height, arm, radius, strokeStyle, lineWidth) {
+      const a = Math.max(0, Math.min(arm, width / 2, height / 2));
+      const r = Math.max(0, Math.min(radius, a, width / 2, height / 2));
+      const right = left + width; const bottom = top + height;
+      ctx.save();
+      ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.35)'; ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(left, top + a); ctx.lineTo(left, top + r); ctx.arcTo(left, top, left + r, top, r); ctx.lineTo(left + a, top);
+      ctx.moveTo(right - a, top); ctx.lineTo(right - r, top); ctx.arcTo(right, top, right, top + r, r); ctx.lineTo(right, top + a);
+      ctx.moveTo(right, bottom - a); ctx.lineTo(right, bottom - r); ctx.arcTo(right, bottom, right - r, bottom, r); ctx.lineTo(right - a, bottom);
+      ctx.moveTo(left + a, bottom); ctx.lineTo(left + r, bottom); ctx.arcTo(left, bottom, left, bottom - r, r); ctx.lineTo(left, bottom - a);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function boxAreaNorm(b) {
+      if (!b || b.length < 4) return 0;
+      return Math.abs(b[2] - b[0]) * Math.abs(b[3] - b[1]);
+    }
+
+    function boxIou(a, b) {
+      if (!a || !b || a.length < 4 || b.length < 4) return 0;
+      const ax1 = Math.min(a[0], a[2]), ax2 = Math.max(a[0], a[2]);
+      const ay1 = Math.min(a[1], a[3]), ay2 = Math.max(a[1], a[3]);
+      const bx1 = Math.min(b[0], b[2]), bx2 = Math.max(b[0], b[2]);
+      const by1 = Math.min(b[1], b[3]), by2 = Math.max(b[1], b[3]);
+      const iw = Math.max(0, Math.min(ax2, bx2) - Math.max(ax1, bx1));
+      const ih = Math.max(0, Math.min(ay2, by2) - Math.max(ay1, by1));
+      const inter = iw * ih;
+      const areaA = (ax2 - ax1) * (ay2 - ay1);
+      const areaB = (bx2 - bx1) * (by2 - by1);
+      const union = areaA + areaB - inter;
+      return union > 0 ? inter / union : 0;
+    }
+
+    function boxContainment(inner, outer) {
+      if (!inner || !outer || inner.length < 4 || outer.length < 4) return 0;
+      const ix1 = Math.min(inner[0], inner[2]), ix2 = Math.max(inner[0], inner[2]);
+      const iy1 = Math.min(inner[1], inner[3]), iy2 = Math.max(inner[1], inner[3]);
+      const ox1 = Math.min(outer[0], outer[2]), ox2 = Math.max(outer[0], outer[2]);
+      const oy1 = Math.min(outer[1], outer[3]), oy2 = Math.max(outer[1], outer[3]);
+      const w = Math.max(0, Math.min(ix2, ox2) - Math.max(ix1, ox1));
+      const h = Math.max(0, Math.min(iy2, oy2) - Math.max(iy1, oy1));
+      const inter = w * h;
+      const innerArea = (ix2 - ix1) * (iy2 - iy1);
+      return innerArea > 0 ? inter / innerArea : 0;
+    }
+
+    function isFallbackSubject(s) {
+      return Boolean(s) && (s.detector_source === 'center_box' || s.detector_source === 'full_frame' || String(s.detector_label || '').endsWith(':container'));
+    }
+
+    // Filter + de-duplicate overlay subjects so a single Pokémon never shows two
+    // overlapping corner-bracket boxes while gliding between frames.
+    function selectDisplaySubjects(subjects) {
+      const pool = (subjects || []).filter(subject => subject.is_pokemon || showRejectedBoxes.checked);
+      const recognized = pool.filter(s => s.is_pokemon && s.top_pokemon);
+      const rejected = pool.filter(s => !(s.is_pokemon && s.top_pokemon));
+      const precisionScore = s => Number(s.confidence) - (isFallbackSubject(s) ? 0.18 : 0) - 0.04 * Math.min(1, boxAreaNorm(s.box_norm));
+      const candidates = recognized.slice().sort((a, b) => precisionScore(b) - precisionScore(a));
+      const kept = [];
+      candidates.forEach(cand => {
+        let skip = false;
+        for (const ex of kept) {
+          if (boxIou(cand.box_norm, ex.box_norm) >= 0.30) { skip = true; break; }
+          const sameSpecies = Boolean(cand.top_pokemon && ex.top_pokemon && cand.top_pokemon.slug === ex.top_pokemon.slug);
+          if (sameSpecies && (boxContainment(cand.box_norm, ex.box_norm) >= 0.50 || boxContainment(ex.box_norm, cand.box_norm) >= 0.50 || isFallbackSubject(cand) || isFallbackSubject(ex))) {
+            skip = true; break;
+          }
+        }
+        if (!skip) kept.push(cand);
+      });
+      if (kept.length > 1) {
+        const slugs = new Set(kept.map(s => s.top_pokemon && s.top_pokemon.slug));
+        if (slugs.size === 1) {
+          const allSubSplit = kept.every(s => s.detector_source === 'sub_split');
+          let allDisjoint = allSubSplit;
+          if (allSubSplit) {
+            for (let i = 0; i < kept.length && allDisjoint; i += 1) {
+              for (let j = i + 1; j < kept.length; j += 1) {
+                if (boxIou(kept[i].box_norm, kept[j].box_norm) !== 0) { allDisjoint = false; break; }
+              }
+            }
+          }
+          if (!(allSubSplit && allDisjoint)) {
+            const best = kept[0];
+            kept.length = 0;
+            kept.push(best);
+          }
+        }
+      }
+      return [...kept, ...rejected];
+    }
+
+    function syncOverlayTracks(subjects) {
+      const visible = selectDisplaySubjects(subjects);
+      const now = performance.now();
+      const subjectKey = subject => (subject.top_pokemon ? subject.top_pokemon.slug : (subject.best_guess_name || 'unknown'));
+      const keyCounts = new Map();
+      visible.forEach(subject => {
+        if (subject.is_pokemon && subject.top_pokemon) {
+          const key = subjectKey(subject);
+          keyCounts.set(key, (keyCounts.get(key) || 0) + 1);
+        }
+      });
+      const soloKeyKeeper = new Map();
+      const used = new Set();
+      visible.forEach(subject => {
+        const key = subjectKey(subject);
+        const solo = keyCounts.get(key) === 1;
+        const maxDistance = solo ? 0.65 : 0.24;
+        const cx = (subject.box_norm[0] + subject.box_norm[2]) / 2;
+        const cy = (subject.box_norm[1] + subject.box_norm[3]) / 2;
+        let bestTrack = null; let bestDistance = Infinity;
+        trackedOverlays.forEach(track => {
+          if (used.has(track) || track.key !== key) return;
+          const tcx = (track.drawBox[0] + track.drawBox[2]) / 2;
+          const tcy = (track.drawBox[1] + track.drawBox[3]) / 2;
+          const distance = Math.hypot(cx - tcx, cy - tcy);
+          if (distance < bestDistance) { bestDistance = distance; bestTrack = track; }
+        });
+        if (bestTrack && bestDistance <= maxDistance) {
+          used.add(bestTrack);
+          const maxDelta = Math.max(...subject.box_norm.map((value, index) => Math.abs(value - bestTrack.drawBox[index])));
+          bestTrack.targetBox = maxDelta < 0.015 ? [...bestTrack.drawBox] : [...subject.box_norm];
+          bestTrack.subject = subject; bestTrack.targetAlpha = 1; bestTrack.lastSeenAt = now;
+          if (solo) soloKeyKeeper.set(key, bestTrack);
+        } else {
+          const track = {key, subject, drawBox: [...subject.box_norm], targetBox: [...subject.box_norm], alpha: 0.05, targetAlpha: 1, lastSeenAt: now};
+          trackedOverlays.push(track); used.add(track);
+          if (solo) soloKeyKeeper.set(key, track);
+        }
+      });
+      // Immediately prune stale/fading duplicate tracks for keys owned by a
+      // single visible subject, so a lone Pokémon never renders two boxes.
+      if (soloKeyKeeper.size) {
+        const keepers = new Set(soloKeyKeeper.values());
+        const soloKeys = new Set(soloKeyKeeper.keys());
+        trackedOverlays = trackedOverlays.filter(track => !soloKeys.has(track.key) || keepers.has(track));
+      }
+      trackedOverlays.forEach(track => { if (!used.has(track)) track.targetAlpha = 0; });
+      ensureOverlayLoop();
+    }
+
+    function ensureOverlayLoop() {
+      if (overlayAnimId === null) overlayAnimId = requestAnimationFrame(renderOverlayFrame);
+    }
+
+    function resetOverlayTracks() {
+      trackedOverlays = [];
+      if (overlayAnimId !== null) { cancelAnimationFrame(overlayAnimId); overlayAnimId = null; }
+      const context = boxOverlay.getContext('2d');
+      context.clearRect(0, 0, boxOverlay.width, boxOverlay.height);
+    }
+
+    // Push mildly-overlapping Pokémon boxes apart along their dominant
+    // center-separation axis so corner brackets never fuse into one shape.
+    function insetOverlappingBoxes(rects, gap = 6) {
+      if (!Array.isArray(rects) || rects.length < 2) return rects;
+      const active = rects.filter(r => r.isPokemon);
+      for (let i = 0; i < active.length; i += 1) {
+        for (let j = i + 1; j < active.length; j += 1) {
+          const a = active[i]; const b = active[j];
+          const interL = Math.max(a.left, b.left);
+          const interR = Math.min(a.right, b.right);
+          const interT = Math.max(a.top, b.top);
+          const interB = Math.min(a.bottom, b.bottom);
+          const interW = interR - interL;
+          const interH = interB - interT;
+          if (interW <= 0 || interH <= 0) continue;
+          const interArea = interW * interH;
+          const areaA = (a.right - a.left) * (a.bottom - a.top);
+          const areaB = (b.right - b.left) * (b.bottom - b.top);
+          const minArea = Math.min(areaA, areaB);
+          if (minArea <= 0) continue;
+          const overlapRatio = interArea / minArea;
+          if (!(overlapRatio > 0 && overlapRatio < 0.42)) continue;
+          const cxA = (a.left + a.right) / 2; const cyA = (a.top + a.bottom) / 2;
+          const cxB = (b.left + b.right) / 2; const cyB = (b.top + b.bottom) / 2;
+          if (Math.abs(cxB - cxA) >= Math.abs(cyB - cyA)) {
+            const push = (interW + gap) / 2;
+            const minW = (r) => r.origW * 0.68;
+            const aRightFloor = a.left + minW(a);
+            const bLeftCeil = b.right - minW(b);
+            if (cxA <= cxB) {
+              a.right = Math.max(aRightFloor, a.right - push);
+              b.left = Math.min(bLeftCeil, b.left + push);
+            } else {
+              a.left = Math.min(a.right - minW(a), a.left + push);
+              b.right = Math.max(b.left + minW(b), b.right - push);
+            }
+          } else {
+            const push = (interH + gap) / 2;
+            const minH = (r) => r.origH * 0.68;
+            const aBottomFloor = a.top + minH(a);
+            const bTopCeil = b.bottom - minH(b);
+            if (cyA <= cyB) {
+              a.bottom = Math.max(aBottomFloor, a.bottom - push);
+              b.top = Math.min(bTopCeil, b.top + push);
+            } else {
+              a.top = Math.min(a.bottom - minH(a), a.top + push);
+              b.bottom = Math.max(b.top + minH(b), b.bottom - push);
+            }
+          }
+        }
+      }
+      return rects;
+    }
+
+    function renderOverlayFrame() {
+      overlayAnimId = null;
+      if (!boxOverlay) return;
+      const bounds = boxOverlay.getBoundingClientRect();
+      const targetWidth = Math.max(1, Math.round(bounds.width)); const targetHeight = Math.max(1, Math.round(bounds.height));
+      if (boxOverlay.width !== targetWidth) boxOverlay.width = targetWidth;
+      if (boxOverlay.height !== targetHeight) boxOverlay.height = targetHeight;
+      const context = boxOverlay.getContext('2d');
+      context.clearRect(0, 0, boxOverlay.width, boxOverlay.height);
+      const content = videoContentRect(boxOverlay.width, boxOverlay.height);
+      if (detectMode.value === 'center_box') {
+        const side = 0.64 * Math.min(content.width, content.height);
+        const left = content.x + (content.width - side) / 2; const top = content.y + (content.height - side) / 2;
+        context.save(); context.strokeStyle = 'rgba(255,255,255,0.85)'; context.lineWidth = 2.5; context.setLineDash([10, 8]); context.lineCap = 'round';
+        context.shadowColor = 'rgba(0,0,0,0.45)'; context.shadowBlur = 12;
+        roundedRectPath(context, left, top, side, side, 22); context.stroke(); context.restore();
+      }
+      trackedOverlays.forEach(track => {
+        for (let index = 0; index < 4; index += 1) track.drawBox[index] += (track.targetBox[index] - track.drawBox[index]) * 0.22;
+        track.alpha += (track.targetAlpha - track.alpha) * (track.targetAlpha > track.alpha ? 0.24 : 0.14);
+      });
+      trackedOverlays = trackedOverlays.filter(track => !(track.targetAlpha === 0 && track.alpha < 0.02));
+      const mirror = mirrorCamera.checked;
+      // Build drawable boxes.
+      let drawables = [];
+      trackedOverlays.forEach(track => {
+        const subject = track.subject;
+        const [x1, y1, x2, y2] = track.drawBox;
+        const left = mirror ? content.x + (1 - x2) * content.width : content.x + x1 * content.width;
+        const top = content.y + y1 * content.height;
+        const width = Math.abs(x2 - x1) * content.width; const height = Math.abs(y2 - y1) * content.height;
+        if (width < 2 || height < 2) return;
+        drawables.push({
+          track, subject,
+          left, top, right: left + width, bottom: top + height,
+          origW: width, origH: height,
+          isPokemon: Boolean(subject.is_pokemon),
+          isSelected: subject === selectedSubject,
+          alpha: track.alpha
+        });
+      });
+      insetOverlappingBoxes(drawables, 6);
+      // Deterministic spatial order: selected first, then top->bottom, left->right.
+      drawables.sort((a, b) => {
+        const sa = a.isSelected ? 0 : 1; const sb = b.isSelected ? 0 : 1;
+        if (sa !== sb) return sa - sb;
+        const ra = Math.round(a.top / 24); const rb = Math.round(b.top / 24);
+        if (ra !== rb) return ra - rb;
+        return a.left - b.left;
+      });
+      const pokemonCount = drawables.filter(d => d.isPokemon).length;
+      const placedLabels = [];
+      const allBoxRects = drawables.map(d => ({left: d.left, top: d.top, right: d.right, bottom: d.bottom}));
+      drawables.forEach(d => {
+        const width = d.right - d.left; const height = d.bottom - d.top;
+        if (width < 2 || height < 2) return;
+        const isSelected = d.isSelected;
+        const isPokemon = d.isPokemon;
+        const arm = Math.max(10, Math.min(22, Math.min(width, height) * 0.24));
+        const radius = Math.max(6, Math.min(16, Math.min(width, height) * 0.14));
+        const strokeStyle = isSelected ? '#E3350D' : (isPokemon ? 'rgba(255, 255, 255, 0.94)' : 'rgba(148, 163, 184, 0.85)');
+        context.save();
+        context.globalAlpha = Math.max(0, Math.min(1, d.alpha));
+        drawCornerBrackets(context, d.left, d.top, width, height, arm, radius, strokeStyle, isSelected ? 3.2 : 2.4);
+        const pokemon = d.subject.top_pokemon;
+        const confidence = `${(Number(d.subject.confidence) * 100).toFixed(0)}%`;
+        let label; let fontPx; let pillHeight; let padX;
+        if (pokemon && pokemonCount <= 3) {
+          label = `#${padId(pokemon.id)} ${pokemon.name_zh} · ${confidence}`;
+          fontPx = 11.5; pillHeight = 22; padX = 20;
+        } else if (pokemon) {
+          label = `${pokemon.name_zh} ${confidence}`;
+          fontPx = 10.5; pillHeight = 19; padX = 14;
+        } else {
+          label = `未知 / Unknown · ${confidence}`;
+          fontPx = 11.5; pillHeight = 22; padX = 20;
+        }
+        context.font = `700 ${fontPx}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+        const textWidth = context.measureText(label).width;
+        const dot = 10; const pillWidth = textWidth + dot + padX;
+        const boxRect = {left: d.left, top: d.top, right: d.right, bottom: d.bottom};
+        const placed = resolveLabelPosition(boxRect, pillWidth, pillHeight, placedLabels, allBoxRects, content);
+        placedLabels.push(placed);
+        const separation = rectEdgeDistance(placed, boxRect);
+        if (separation > 10) {
+          const pcx = placed.x + pillWidth / 2; const pcy = placed.y + pillHeight / 2;
+          const bx = Math.max(boxRect.left, Math.min(boxRect.right, pcx));
+          const by = Math.max(boxRect.top, Math.min(boxRect.bottom, pcy));
+          const qx = Math.max(placed.x, Math.min(placed.x + pillWidth, bx));
+          const qy = Math.max(placed.y, Math.min(placed.y + pillHeight, by));
+          context.save();
+          context.strokeStyle = 'rgba(255, 255, 255, 0.45)'; context.lineWidth = 1;
+          context.beginPath(); context.moveTo(qx, qy); context.lineTo(bx, by); context.stroke();
+          context.restore();
+        }
+        context.shadowColor = 'rgba(0, 0, 0, 0.35)'; context.shadowBlur = 8;
+        roundedRectPath(context, placed.x, placed.y, pillWidth, pillHeight, 999); context.fillStyle = 'rgba(15, 20, 30, 0.74)'; context.fill();
+        context.shadowBlur = 0;
+        roundedRectPath(context, placed.x, placed.y, pillWidth, pillHeight, 999); context.strokeStyle = 'rgba(255, 255, 255, 0.28)'; context.lineWidth = 1; context.stroke();
+        const dotX = placed.x + 9; const dotY = placed.y + pillHeight / 2;
+        context.beginPath(); context.arc(dotX, dotY, 3, 0, Math.PI * 2);
+        context.fillStyle = isPokemon ? '#34d399' : '#94a3b8'; context.shadowColor = 'rgba(52, 211, 153, 0.9)'; context.shadowBlur = 6; context.fill(); context.shadowBlur = 0;
+        context.fillStyle = '#ffffff'; context.textBaseline = 'middle'; context.textAlign = 'left';
+        context.fillText(label, dotX + 8, placed.y + pillHeight / 2 + 0.5);
+        context.restore();
+      });
+      if (activeInput === 'camera' && (trackedOverlays.length > 0 || cameraRunning)) {
+        overlayAnimId = requestAnimationFrame(renderOverlayFrame);
+      }
+    }
+
+    // Webcam temporal stabilizer: hold ALL recognized subjects from the last
+    // confirmed frame through 1–2 shaky frames instead of flickering to "Unknown".
+    function stabilizeWebcamFrame(data) {
+      const previous = lastConfirmedWebcam;
+      const recognized = (data.subjects || []).filter(subject => subject.is_pokemon === true && subject.top_pokemon);
+      if (recognized.length) {
+        lastConfirmedWebcam = {subjects: recognized, at: performance.now(), graceUsed: 0};
+        return null;
+      }
+      const rawSubjects = data.subjects || [];
+      const hasLowConfidence = rawSubjects.some(subject => subject.reject_reason === 'low_confidence');
+      const hasBackgroundDip = rawSubjects.length === 0 || rawSubjects.some(subject => subject.reject_reason === 'background');
+      if (previous && previous.graceUsed < 2 && (performance.now() - previous.at) < 3500 && (hasLowConfidence || hasBackgroundDip)) {
+        previous.graceUsed += 1;
+        return previous.subjects;
+      }
+      lastConfirmedWebcam = null;
+      return null;
+    }
+
+    function renderDetection(data, fps = null) {
+      backendPill.textContent = `Engine: ${engineLabel(data.format, data.model_name)}`;
+      latencyPill.textContent = `Latency: ${data.latency_ms.toFixed(1)} ms`;
+      fpsPill.textContent = `Live FPS: ${fps === null ? '--' : fps.toFixed(1)}`;
+      const heldSubjects = activeInput === 'camera' ? stabilizeWebcamFrame(data) : null;
+      currentSubjects = heldSubjects || (data.subjects || []);
+      const uploadPreview = document.getElementById('upload-preview');
+      if (activeInput === 'upload' && data.annotated_image_b64) { document.getElementById('annotated-preview').src = data.annotated_image_b64; uploadPreview.hidden = false; } else uploadPreview.hidden = true;
+      const focused = (heldSubjects && heldSubjects[0]) || data.top_subject || currentSubjects[0] || null;
+      selectedSubject = focused;
+      if (activeInput === 'camera') drawDetectionOverlay(currentSubjects);
+      renderSubjects(currentSubjects);
+      renderBatchSummary();
+      setStatus(`检测到 ${data.num_subjects} 个主体，其中 ${data.num_recognized} 个通过宝可梦拒识。`);
+      if (focused) focusSubject(focused);
+      else { renderSubjectGradcam(null); document.getElementById('subject-strip').replaceChildren(); renderBatchSummary(); }
+      if (heldSubjects && focused && focused.top_pokemon) setStatus(`时序稳像保持：${focused.top_pokemon.name_zh}（当前帧微晃）`);
+      if (focused && focused.is_pokemon && focused.top_pokemon) announcePokemon(focused.top_pokemon);
+    }
+
+    function announcePokemon(pokemon) {
+      if (!voiceReadout.checked || !('speechSynthesis' in window) || !pokemon) return;
+      const slug = pokemon.slug || String(pokemon.id); const now = Date.now(); const previous = voiceCooldowns.get(slug) || 0;
+      if (now - previous < 6000) return; voiceCooldowns.set(slug, now);
+      try {
+        window.speechSynthesis.cancel();
+        const types = (pokemon.types_zh || []).join('、');
+        const utterance = new SpeechSynthesisUtterance(`${pokemon.name_zh}，${types}属性宝可梦`);
+        utterance.lang = 'zh-CN';
+        window.speechSynthesis.speak(utterance);
+      } catch (error) { /* voice is optional */ }
+    }
+
+    async function loadPrototypes() {
+      if (!protoList) return;
+      try {
+        const response = await fetch('/api/prototypes'); const data = await response.json();
+        const prototypes = data.prototypes || [];
+        protoList.replaceChildren(); protoList.hidden = prototypes.length === 0;
+        if (protoClearButton) protoClearButton.hidden = prototypes.length === 0;
+        prototypes.forEach(proto => {
+          const chip = document.createElement('span'); chip.className = 'proto-chip';
+          const label = document.createElement('span');
+          label.textContent = `#${padId(proto.pokemon_id)} ${proto.name_zh || proto.slug || 'Unknown'} · ${proto.source || 'unknown'}`;
+          const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'proto-chip-remove'; remove.textContent = '×'; remove.title = 'Delete prototype';
+          remove.addEventListener('click', async () => {
+            remove.disabled = true;
+            try { const res = await fetch(`/api/prototypes/${proto.id}`, {method:'DELETE'}); if (!res.ok) throw new Error('Delete failed'); await loadPrototypes(); }
+            catch (error) { remove.disabled = false; setTeachStatus(`删除失败 / Delete failed: ${error.message}`, 'error'); }
+          });
+          chip.append(label, remove); protoList.appendChild(chip);
+        });
+      } catch (error) { /* prototype list is optional */ }
+    }
+
+    async function clearPrototypes() {
+      if (protoClearButton) protoClearButton.disabled = true;
+      try { const res = await fetch('/api/prototypes', {method:'DELETE'}); if (!res.ok) throw new Error('Clear failed'); await loadPrototypes(); }
+      catch (error) { setTeachStatus(`清空失败 / Clear failed: ${error.message}`, 'error'); }
+      finally { if (protoClearButton) protoClearButton.disabled = false; }
+    }
+
+    async function teachCurrentToy() {
+      const image = (selectedSubject && selectedSubject.crop_image_b64) || currentInputImageB64;
+      const pokemonId = Number(teachPokemonSelect.value);
+      if (!image || !Number.isInteger(pokemonId) || pokemonId < 1) { setTeachStatus('请先选择预测主体和目标宝可梦 / Select a crop and target Pokémon', 'error'); return; }
+      teachToyButton.disabled = true; setTeachStatus('正在提取真实公仔特征… / Enrolling real toy…');
+      try {
+        const response = await fetch('/api/enroll_toy', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({image_b64:image, pokemon_id:pokemonId, source:activeInput === 'camera' ? 'webcam' : 'upload'})});
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Enrollment failed');
+        setTeachStatus(`已录入 / Enrolled · ${data.message} · prototypes: ${data.prototype_count}`, 'success');
+        setStatus(`真实公仔原型 #${data.prototype_count} 已录入，下一次识别会立即增强匹配。`);
+        await loadPrototypes();
+        if (activeInput === 'camera') scanNow(); else await predictUpload();
+      } catch (error) { setTeachStatus(`录入失败 / Enrollment failed: ${error.message}`, 'error'); }
+      finally { updateTeachButton(); }
+    }
+
+    async function postSighting(pokemon, confidence, source, automatic = false) {
+      const model = currentModel(); if (!pokemon || !model) return false;
+      try {
+        const response = await fetch('/api/sightings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pokemon_id:pokemon.id, confidence, source, model_name:model.model_name})});
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Capture failed');
+        updateProgress(data.progress); await refreshPokedex(); await loadSightings();
+        setStatus(`${automatic ? '自动' : '手动'}收录成功：${pokemon.name_zh} / ${pokemon.name_en}`); return true;
+      } catch (error) { setStatus(`收录失败 / Capture failed: ${error.message}`, true); return false; }
+    }
+
+    async function maybeAutoCapture(data) {
+      const recognized = (data.subjects || []).filter(subject => subject.is_pokemon === true && subject.top_pokemon);
+      const seen = new Set(recognized.map(subject => subject.top_pokemon.slug));
+      for (const slug of [...autoCaptureStreak.keys()]) { if (!seen.has(slug)) autoCaptureStreak.delete(slug); }
+      recognized.forEach(subject => { const slug = subject.top_pokemon.slug; autoCaptureStreak.set(slug, (autoCaptureStreak.get(slug) || 0) + 1); });
+      if (activeInput !== 'camera' || !autoCapture.checked) return;
+      const threshold = Math.max(0.80, Number(minConfidence.value));
+      for (const subject of recognized) {
+        const confidence = Number(subject.confidence); const pokemon = subject.top_pokemon; const slug = pokemon.slug;
+        if (confidence < threshold) continue;
+        if (!(autoCaptureStreak.get(slug) >= 2 || confidence >= 0.88)) continue;
+        const now = Date.now(); const previous = captureCooldowns.get(slug) || 0;
+        if (now - previous < 5000) continue; captureCooldowns.set(slug, now);
+        const success = await postSighting(pokemon, confidence, 'webcam', true);
+        if (!success) captureCooldowns.delete(slug);
+      }
+    }
+
+    async function callPredict(imageB64) {
+      currentInputImageB64 = imageB64; updateTeachButton();
+      const response = await fetch('/api/detect_predict', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({image_b64:imageB64, ...requestData()})});
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Prediction failed'); return data;
+    }
+
+    function switchInput(mode) {
+      if (mode === 'upload' && activeInput === 'camera') stopCamera(); if (mode === 'upload') resetOverlayTracks(); activeInput = mode; lastConfirmedWebcam = null; autoCaptureStreak.clear();
+      const camera = mode === 'camera'; document.getElementById('camera-tab').classList.toggle('active', camera); document.getElementById('upload-tab').classList.toggle('active', !camera);
+      document.getElementById('camera-panel').hidden = !camera; document.getElementById('upload-panel').hidden = camera; autoBox.classList.toggle('disabled', !camera);
+      if (camera) requestAnimationFrame(() => drawDetectionOverlay(currentSubjects));
+    }
+    function updateFps() { const now = performance.now(); frameTimestamps.push(now); frameTimestamps = frameTimestamps.filter(at => now - at <= 3000); if (frameTimestamps.length < 2) return 0; const seconds = (frameTimestamps.at(-1) - frameTimestamps[0]) / 1000; return seconds > 0 ? (frameTimestamps.length - 1) / seconds : 0; }
+    function captureCameraSnapshot() {
+      if (!video.videoWidth) return null;
+      const samplingContext = samplingCanvas.getContext('2d', {willReadFrequently:true});
+      samplingContext.drawImage(video, 0, 0, 64, 48);
+      const frameData = new Uint8ClampedArray(samplingContext.getImageData(0, 0, 64, 48).data);
+      const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+      cameraCanvas.width = Math.round(video.videoWidth * scale); cameraCanvas.height = Math.round(video.videoHeight * scale);
+      const context = cameraCanvas.getContext('2d'); context.drawImage(video, 0, 0, cameraCanvas.width, cameraCanvas.height);
+      return {frameData, imageB64:cameraCanvas.toDataURL('image/jpeg', 0.88)};
+    }
+    function scheduleCameraTick(token, delay = 150) {
+      if (!cameraRunning || token !== cameraLoopToken) return;
+      if (webcamTimer !== null) clearTimeout(webcamTimer);
+      webcamTimer = setTimeout(() => { webcamTimer = null; cameraLoop(token, false); }, Math.max(0, delay));
+    }
+    async function cameraLoop(token, forceScan = false) {
+      if (!cameraRunning || token !== cameraLoopToken) return;
+      if (webcamBusy) { if (forceScan) manualScanPending = true; scheduleCameraTick(token, 50); return; }
+      const cycleStartedAt = performance.now();
+      const snapshot = captureCameraSnapshot();
+      if (!snapshot) { scheduleCameraTick(token, 150); return; }
+      if (smartSampling.checked && !forceScan) {
+        const motionScore = prevFrameData ? computeFrameDiff(snapshot.frameData, prevFrameData) : 0.0;
+        prevFrameData = new Uint8ClampedArray(snapshot.frameData);
+        if (motionScore > 14.0) { setSamplingStatus('🟡 画面晃动，等待稳定… / Hand shaking...', 'warning'); scheduleCameraTick(token, 150 - (performance.now() - cycleStartedAt)); return; }
+        if (lastAnalyzedFrameData) {
+          const sceneDelta = computeFrameDiff(snapshot.frameData, lastAnalyzedFrameData);
+          if (sceneDelta < 9.0 && performance.now() - lastAnalyzedAt < 5000) { setSamplingStatus('🟢 场景静止 · 复用结果 / Scene steady (cached)', 'steady'); scheduleCameraTick(token, 150 - (performance.now() - cycleStartedAt)); return; }
+        }
+      } else {
+        prevFrameData = new Uint8ClampedArray(snapshot.frameData);
+      }
+      setSamplingStatus('🔵 识别中… / Scanning...', 'scanning'); webcamBusy = true;
+      try {
+        const data = await callPredict(snapshot.imageB64);
+        if (!cameraRunning || token !== cameraLoopToken) return;
+        lastAnalyzedFrameData = new Uint8ClampedArray(snapshot.frameData); lastAnalyzedAt = performance.now();
+        const fps = updateFps(); renderDetection(data, fps); setSamplingStatus('🟢 场景已更新 / Scene updated', 'steady'); await maybeAutoCapture(data);
+      } catch (error) {
+        if (cameraRunning && token === cameraLoopToken) { setSamplingStatus('🔴 识别失败 / Scan failed', 'warning'); setStatus(`实时识别失败 / Live inference failed: ${error.message}`, true); }
+      } finally { webcamBusy = false; }
+      if (cameraRunning && token === cameraLoopToken) {
+        if (manualScanPending) {
+          manualScanPending = false;
+          if (webcamTimer !== null) clearTimeout(webcamTimer);
+          webcamTimer = setTimeout(() => { webcamTimer = null; cameraLoop(token, true); }, 0);
+        } else scheduleCameraTick(token, smartSampling.checked ? 150 - (performance.now() - cycleStartedAt) : 0);
+      }
+    }
+    function scanNow() {
+      if (!cameraRunning || !video.videoWidth) return;
+      if (webcamTimer !== null) { clearTimeout(webcamTimer); webcamTimer = null; }
+      if (webcamBusy) { manualScanPending = true; setSamplingStatus('🔵 识别中… / Scanning...', 'scanning'); return; }
+      cameraLoop(cameraLoopToken, true);
+    }
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('当前浏览器不支持摄像头 / Camera is unavailable', true); return; }
+      if (!modelSelect.value) { setStatus('请先选择模型 / Select a model first', true); return; }
+      cameraStart.disabled = true; const token = ++cameraLoopToken; setStatus('正在请求摄像头权限… / Requesting camera permission…');
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({video:true});
+        if (token !== cameraLoopToken || activeInput !== 'camera') { cameraStream.getTracks().forEach(track => track.stop()); cameraStream = null; return; }
+        video.srcObject = cameraStream; await video.play(); cameraRunning = true; webcamBusy = false; manualScanPending = false; prevFrameData = null; lastAnalyzedFrameData = null; lastAnalyzedAt = 0; frameTimestamps = []; cameraStop.disabled = false; scanNowButton.disabled = false; currentSubjects = []; drawDetectionOverlay([]); renderSubjects([]); renderBatchSummary(); setSamplingStatus('Smart Sampling: Ready', ''); setStatus('实时摄像头已启动 / Live camera started'); lastConfirmedWebcam = null; scheduleCameraTick(token, 0);
+      } catch (error) { if (cameraStream) cameraStream.getTracks().forEach(track => track.stop()); cameraStream = null; video.srcObject = null; cameraRunning = false; cameraStart.disabled = false; cameraStop.disabled = true; scanNowButton.disabled = true; setStatus('摄像头权限被拒绝或设备不可用 / Camera permission denied or unavailable', true); }
+    }
+    function stopCamera() { cameraRunning = false; cameraLoopToken += 1; autoCaptureStreak.clear(); if (webcamTimer !== null) { clearTimeout(webcamTimer); webcamTimer = null; } manualScanPending = false; lastConfirmedWebcam = null; if (cameraStream) cameraStream.getTracks().forEach(track => track.stop()); cameraStream = null; video.srcObject = null; cameraStart.disabled = false; cameraStop.disabled = true; scanNowButton.disabled = true; frameTimestamps = []; prevFrameData = null; lastAnalyzedFrameData = null; lastAnalyzedAt = 0; currentSubjects = []; fpsPill.textContent = 'Live FPS: --'; resetOverlayTracks(); renderSubjects([]); renderBatchSummary(); setSamplingStatus('Smart Sampling: Ready', ''); setStatus('摄像头已关闭 / Camera stopped'); }
+
+    function setUpload(file) { if (!file || !file.type.startsWith('image/')) { setStatus('请选择图片文件 / Select an image file', true); return; } selectedUpload = file; document.getElementById('upload-name').textContent = file.name; document.getElementById('upload-predict').disabled = false; }
+    async function predictUpload() {
+      if (!selectedUpload) return; const button = document.getElementById('upload-predict'); button.disabled = true; button.textContent = '识别中… / Analyzing…';
+      try { const imageB64 = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(selectedUpload); }); const data = await callPredict(imageB64); renderDetection(data); await maybeAutoCapture(data); }
+      catch (error) { setStatus(`识别失败 / Prediction failed: ${error.message}`, true); } finally { button.disabled = false; button.textContent = '开始识别 / Analyze Image'; }
+    }
+
+    async function loadSightings() {
+      try { const response = await fetch('/api/sightings'); const data = await response.json(); updateProgress(data.progress); const list = document.getElementById('sightings-list'); list.replaceChildren(); if (!data.sightings.length) { const empty = document.createElement('div'); empty.className = 'empty'; empty.textContent = '还没有收录记录 / No sightings yet'; list.appendChild(empty); return; } data.sightings.forEach(item => { const row = document.createElement('div'); row.className = 'sighting'; const artwork = item.artwork_path ? `/api/artwork/${encodeURIComponent(item.slug)}` : null; if (artwork) { const img = document.createElement('img'); img.src = artwork; img.alt = item.name_en; row.appendChild(img); } else { const placeholder = document.createElement('div'); placeholder.className = 'mon-noimg'; placeholder.textContent = '?'; row.appendChild(placeholder); } const copy = document.createElement('div'); const name = document.createElement('div'); name.className = 'sighting-name'; name.textContent = `#${padId(item.pokemon_id)} ${item.name_zh} / ${item.name_en}`; const meta = document.createElement('div'); meta.className = 'sighting-meta'; meta.textContent = `${item.source} · ${item.model_name || 'unknown model'} · ${item.captured_at}`; copy.append(name, meta); const confidence = document.createElement('div'); confidence.className = 'sighting-confidence'; confidence.textContent = `${(item.confidence * 100).toFixed(1)}%`; row.append(copy, confidence); list.appendChild(row); }); }
+      catch (error) { setStatus('遭遇记录加载失败 / Failed to load sightings', true); }
+    }
+    function switchBottom(tab) { const wall = tab === 'wall'; document.getElementById('wall-tab').classList.toggle('active', wall); document.getElementById('sightings-tab').classList.toggle('active', !wall); document.getElementById('wall-panel').hidden = !wall; document.getElementById('sightings-panel').hidden = wall; if (!wall) loadSightings(); }
+
+    modelSelect.addEventListener('change', updateGradcam);
+    gradcamToggle.addEventListener('change', () => { if (!gradcamToggle.disabled) gradcamPreference = gradcamToggle.checked; });
+    document.getElementById('camera-tab').addEventListener('click', () => switchInput('camera'));
+    document.getElementById('upload-tab').addEventListener('click', () => switchInput('upload'));
+    cameraStart.addEventListener('click', startCamera); cameraStop.addEventListener('click', stopCamera);
+    scanNowButton.addEventListener('click', scanNow);
+    smartSampling.addEventListener('change', () => { prevFrameData = null; lastAnalyzedAt = 0; setSamplingStatus(smartSampling.checked ? 'Smart Sampling: Ready' : '⚪ 直接采样 / Direct sampling', ''); });
+    captureAllButton.addEventListener('click', captureAllRecognized);
+    const fileInput = document.getElementById('file-input'); fileInput.addEventListener('change', event => setUpload(event.target.files[0]));
+    const dropZone = document.getElementById('drop-zone'); ['dragenter','dragover'].forEach(type => dropZone.addEventListener(type, event => { event.preventDefault(); dropZone.classList.add('dragging'); })); ['dragleave','drop'].forEach(type => dropZone.addEventListener(type, event => { event.preventDefault(); dropZone.classList.remove('dragging'); })); dropZone.addEventListener('drop', event => setUpload(event.dataTransfer.files[0]));
+    document.getElementById('upload-predict').addEventListener('click', predictUpload);
+    teachPokemonSelect.addEventListener('change', updateTeachButton);
+    teachToyButton.addEventListener('click', teachCurrentToy);
+    if (protoClearButton) protoClearButton.addEventListener('click', clearPrototypes);
+    mirrorCamera.addEventListener('change', () => { video.classList.toggle('mirrored', mirrorCamera.checked); if (activeInput === 'camera') drawDetectionOverlay(currentSubjects); });
+    captureButton.addEventListener('click', async () => { if (selectedPokemon) { captureButton.disabled = true; await postSighting(selectedPokemon, selectedConfidence == null ? 1.0 : selectedConfidence, activeInput === 'camera' ? 'webcam' : 'upload'); captureButton.disabled = false; } });
+    document.getElementById('wall-search').addEventListener('input', () => { wallLimit = 160; renderWall(); });
+    document.querySelectorAll('.filter').forEach(button => button.addEventListener('click', () => { activeFilter = button.dataset.filter; wallLimit = 160; document.querySelectorAll('.filter').forEach(item => item.classList.toggle('active', item === button)); renderWall(); }));
+    document.querySelectorAll('.gen-pill').forEach(button => button.addEventListener('click', () => { activeGeneration = button.dataset.gen; wallLimit = 160; document.querySelectorAll('.gen-pill').forEach(item => item.classList.toggle('active', item === button)); renderWall(); }));
+    if (teachPokemonSearch) teachPokemonSearch.addEventListener('input', () => populateTeachOptions(teachPokemonSearch.value));
+    document.getElementById('wall-tab').addEventListener('click', () => switchBottom('wall')); document.getElementById('sightings-tab').addEventListener('click', () => switchBottom('sightings'));
+    minConfidence.addEventListener('input', () => { minConfidenceValue.textContent = `${Math.round(Number(minConfidence.value) * 100)}%`; updateRangeProgress(); });
+    detectMode.addEventListener('change', () => { lastConfirmedWebcam = null; currentSubjects = []; renderSubjects([]); drawDetectionOverlay([]); });
+    video.addEventListener('loadedmetadata', () => drawDetectionOverlay(currentSubjects));
+    window.addEventListener('resize', () => { if (activeInput === 'camera') drawDetectionOverlay(currentSubjects); });
+    window.addEventListener('beforeunload', () => { if (cameraRunning) stopCamera(); });
+
+    function updateRangeProgress() {
+      const min = Number(minConfidence.min || 0); const max = Number(minConfidence.max || 1);
+      const ratio = max > min ? (Number(minConfidence.value) - min) / (max - min) : 0;
+      minConfidence.style.setProperty('--range-progress', `${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%`);
+    }
+    function initLiquidGlassUI() {
+      document.querySelectorAll('.glass-surface').forEach(surface => {
+        surface.addEventListener('pointermove', event => {
+          const rect = surface.getBoundingClientRect();
+          surface.style.setProperty('--mx', `${Math.round(event.clientX - rect.left)}px`);
+          surface.style.setProperty('--my', `${Math.round(event.clientY - rect.top)}px`);
+          surface.style.setProperty('--glint-opacity', '1');
+        });
+        surface.addEventListener('pointerleave', () => surface.style.setProperty('--glint-opacity', '0'));
+      });
+      updateRangeProgress();
+    }
+    initLiquidGlassUI();
+    switchInput('camera'); Promise.all([loadModels(), refreshPokedex(), loadSightings(), loadPrototypes()]);
+  </script>
+</body>
+</html>

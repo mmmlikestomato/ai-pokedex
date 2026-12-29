@@ -1,0 +1,14 @@
+numpy
+scipy
+torch
+torchvision
+pyyaml
+matplotlib
+scikit-learn
+pillow
+pytest
+onnx
+onnxscript
+onnxruntime
+open_clip_torch
+huggingface_hub

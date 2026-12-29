@@ -1,0 +1,74 @@
+# Relative paths in this suite are resolved relative to configs/ first.
+base_config: cifar10.yaml
+output_dir: outputs/thesis_benchmark
+
+experiments:
+  - name: SimpleCNN
+    group: model_comparison
+    overrides:
+      model:
+        name: simple_cnn
+      dataset:
+        augmentation: basic
+      training:
+        mixup_alpha: 0.0
+
+  - name: ResCNN
+    group: model_comparison
+    overrides:
+      model:
+        name: res_cnn
+      dataset:
+        augmentation: basic
+      training:
+        mixup_alpha: 0.0
+
+  - name: SE-ResCNN
+    group: model_comparison
+    overrides:
+      model:
+        name: se_res_cnn
+      dataset:
+        augmentation: basic
+      training:
+        mixup_alpha: 0.0
+
+  - name: ResNet18-Small
+    group: model_comparison
+    overrides:
+      model:
+        name: resnet18_small
+      dataset:
+        augmentation: basic
+      training:
+        mixup_alpha: 0.0
+
+  - name: SE-ResCNN (No Aug)
+    group: ablation
+    overrides:
+      model:
+        name: se_res_cnn
+      dataset:
+        augmentation: none
+      training:
+        mixup_alpha: 0.0
+
+  - name: SE-ResCNN (Basic Aug)
+    group: ablation
+    overrides:
+      model:
+        name: se_res_cnn
+      dataset:
+        augmentation: basic
+      training:
+        mixup_alpha: 0.0
+
+  - name: SE-ResCNN (Strong Aug + Mixup)
+    group: ablation
+    overrides:
+      model:
+        name: se_res_cnn
+      dataset:
+        augmentation: strong
+      training:
+        mixup_alpha: 0.2
