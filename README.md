@@ -154,6 +154,9 @@ ai-pokedex/
 
 ## Disclaimer & License / 免责声明与开源协议
 
-- **非商业研究与个人兴趣项目**：本项目仅用于计算机视觉与前端交互学习交流，不涉及任何商业用途。
-- **版权声明**：Pokémon（宝可梦）名称、角色与官方立绘版权归 **Nintendo / Creatures Inc. / GAME FREAK inc.** 所有。**本仓库不直接分发任何官方立绘、数据库文件或第三方模型权重**，所有数据均由用户通过脚本从公开数据源（[PokéAPI](https://pokeapi.co/) / [Hugging Face](https://huggingface.co/)）按需在本地下载。
-- **开源协议**：代码部分基于 [MIT License](LICENSE) 开源。
+- **非官方个人兴趣项目 / Unofficial Fan Project**：本项目为独立、非商业的个人学习与技术演示项目，与 **Nintendo**、**Creatures Inc.**、**GAME FREAK inc.** 或 **The Pokémon Company** **无任何隶属、授权、背书或赞助关系**。`Pokémon`（宝可梦）及 `Pokédex` 等名称与标识为相关权利人的注册商标。
+  This is an independent, unofficial, non-commercial hobby project and is not affiliated with, endorsed, sponsored, or approved by Nintendo, Creatures Inc., GAME FREAK inc., or The Pokémon Company. `Pokémon` and `Pokédex` are registered trademarks of their respective owners.
+- **资产与演示图范围 / Assets & Takedown**：本仓库**不分发完整的图鉴立绘包、数据库文件、原始官方立绘归档或第三方模型权重**，所有运行数据均由用户通过脚本从公开数据源（[PokéAPI](https://pokeapi.co/) / [Hugging Face](https://huggingface.co/)）按需在本地获取。`docs/assets/` 目录仅包含少量带检测标注的实测演示截图与基准图表，仅用于技术效果展示；其中涉及的角色形象与相关知识产权归原权利人所有，**如有权利方提出异议，联系后将第一时间删除**。
+  This repository does not distribute the Pokédex asset pack, SQLite database, original artwork archive, or third-party model weights. The `docs/assets/` directory contains only a small number of annotated demo screenshots and benchmark charts for technical showcase; underlying character rights remain with their respective owners and will be removed promptly upon request.
+- **开源协议与第三方许可分离 / License Scope**：[MIT License](LICENSE) **仅适用于本仓库的自研源代码**。第三方模型权重与数据集各自遵循其原始许可协议——例如 `ViT-B-16-SigLIP2`、`SSDLite320`（torchvision），以及可选的 **`BRIA RMBG-1.4`（仅限非商业用途 / Non-Commercial Use Only）**；PokéAPI 元数据与官方立绘亦不适用本仓库的 MIT 协议。
+  The [MIT License](LICENSE) applies **solely to this repository's source code**. Third-party models (`ViT-B-16-SigLIP2`, `SSDLite320`, and the optional `BRIA RMBG-1.4`, which is **non-commercial only**) as well as PokéAPI data and artwork remain governed by their respective original licenses.
